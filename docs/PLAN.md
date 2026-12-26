@@ -48,6 +48,43 @@ Receipts the on-device model can't read go to the review list, with a button to 
 ### Extras
 Widgets, cancellation links and CSV export. A Mac menu bar item comes last, if at all.
 
+## Design and hotkeys
+
+**Design: an exact copy of T3 Code.** Same layout, colours, type, spacing, rows, menus and dialogs, in light and dark. Take exact values from the installed T3 Code app, not from memory. Its stock theme:
+
+| | Light | Dark |
+|---|---|---|
+| Background | zinc-25 | `#000` |
+| Raised surface | white | `#111` |
+| Text | zinc-900 | neutral-100 |
+| Muted text | zinc-500 | neutral-400 |
+| Border | zinc-200 | white at 8% |
+| Row hover | zinc-25 | white at 4% |
+| Primary | `oklch(48.8% .217 264)` | `oklch(57.1% .21 264)` |
+
+The font is Inter and the base corner radius is 8 px. Subscriptions take the place of threads, and Categories the place of projects. The iPhone app uses the same look, adapted to one column.
+
+**Hotkeys: the same as Linear**, on the Mac and with a keyboard on iPhone. Check them against the list Linear shows for `?` when building; Linear's own list wins over this table.
+
+| Key | Action |
+|---|---|
+| `Cmd K` | Command menu, with every action |
+| `C` | Add a Subscription |
+| `J` / `K` or arrows | Move down / up |
+| `Enter` | Open |
+| `Space` | Peek |
+| `Esc` | Back or close |
+| `X` | Select |
+| `E` | Edit |
+| `S` | Change state |
+| `F` | Filter |
+| `/` | Search |
+| `G` then a letter | Go to a screen, such as `G` `I` for the review list |
+| `Cmd Z` | Undo |
+| `?` | Show all hotkeys |
+
+Single-letter hotkeys are off while typing in a text field.
+
 ## How it is built
 - Swift and SwiftUI, one codebase, iOS 27 and macOS 27, English interface.
 - Data syncs through your private iCloud. There is no server of our own.
@@ -56,7 +93,7 @@ Widgets, cancellation links and CSV export. A Mac menu bar item comes last, if a
 ## Steps
 
 1. **Test detection.** A small Mac tool scans one real mailbox and compares on-device with OpenRouter results. Done when both Gmail connections work and you agree the results are good enough.
-2. **Design the screens together.** Main list, review list, subscription details, adding by hand, and settings, in Paper. Can run alongside step 1. Done when you approve them.
+2. **Screens.** Copy T3 Code's design and Linear's hotkeys, so no separate design round is needed.
 3. **Build the core app.** List, filters, totals, adding by hand, and iCloud sync. Done when a change on one device appears on the other.
 4. **Add scanning.** Both connections, both reading modes, the review list and background scans. Done when a real new receipt appears for review.
 5. **Add reminders and extras.** Reminders, widgets, cancellation links and CSV export.
