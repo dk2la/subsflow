@@ -32,22 +32,22 @@ Keychain, as [docs/PLAN.md](docs/PLAN.md) describes.
 
 ## GitFlow
 
-Nothing is committed or pushed directly to `main`. Every change, documents included, starts on its own
-branch. `main` and `develop` change only through pull requests, with green CI once CI exists.
+Nothing is committed or pushed directly to `master`. Every change, documents included, starts on its own
+branch. `master` and `develop` change only through pull requests, with green CI once CI exists.
 
 | Branch | Starts from | Pull request into |
 |---|---|---|
 | `feat/…`, `fix/…`, `docs/…`, `chore/…` | `develop` | `develop` |
-| release: `develop` itself | | `main`, then tag `vX.Y.Z` |
-| `hotfix/…` | `main` | `main`, then `main` → `develop` |
+| release: `develop` itself | | `master`, then tag `vX.Y.Z` |
+| `hotfix/…` | `master` | `master`, then `master` → `develop` |
 
-1. Before the first edit, check the current branch. On `develop` or `main`, start a new one:
+1. Before the first edit, check the current branch. On `develop` or `master`, start a new one:
    `git fetch origin && git switch --no-track -c feat/24-short-name origin/develop`
-   (`origin/main` for a hotfix).
+   (`origin/master` for a hotfix).
 2. Put the issue number in the name when there is an issue, and `Closes #<issue>` in the pull request.
 3. Start commit messages with the type: `feat: …`, `fix: …`, `docs: …`, `chore: …`.
 4. Bring a branch up to date by merging its base into it. Pushed history stays as it is: correct it with a
    new commit. Pull requests are merged with a merge commit.
 5. Merge your own pull request into `develop` once CI is green. If CI fails, fix it.
-6. Merge into `main` (a release or hotfix) only with the user's approval. Tell them what you want to release
+6. Merge into `master` (a release or hotfix) only with the user's approval. Tell them what you want to release
    and wait for their answer. If they already told you to release it, that is the approval.
