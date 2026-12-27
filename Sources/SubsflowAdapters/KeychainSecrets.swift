@@ -74,7 +74,7 @@ extension KeychainError: LocalizedError {
         case .notSigned:
             """
             This build of Subsflow can't use iCloud Keychain, because it isn't signed for it. Nothing was saved. \
-            Passwords are kept only in the Keychain, so install a signed build to connect a Mailbox.
+            Passwords and keys are kept only in the Keychain, so this needs a signed build.
             """
         case .failed(let status):
             "The Keychain couldn't be used: "
