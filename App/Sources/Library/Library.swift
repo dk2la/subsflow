@@ -65,6 +65,22 @@ final class Library {
         Task { await reminders.refresh(from: core) }
     }
 
+    /// The owner opened the app or came back to it. The Scans that are due start, and nothing waits for them.
+    func opened() async {
+        await reload()
+        await scans.startDue()
+        await scans.askForBackgroundTime()
+    }
+
+    /// Runs the Scans that are due while the owner isn't there. Afterwards the reminders and the widget are up to date.
+    /// Cancel the task to stop early.
+    func scanInBackground() async {
+        // Also tells what another device found meanwhile.
+        await reload()
+        await scans.runDue()
+        await reminders.refresh(from: core)
+    }
+
     func add(_ details: SubscriptionDetails, state: SubscriptionState) async throws -> Subscription.ID {
         let id = try await core.add(details, state: state).id
         await reload()

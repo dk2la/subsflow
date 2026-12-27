@@ -44,7 +44,7 @@ struct ShellView: View {
         .onChange(of: isOneColumn, initial: true) { workspace.isOneColumn = isOneColumn }
         .onChange(of: navigation.page, initial: true) { workspace.pageChanged() }
         .task { await library.reload() }
-        .onChange(of: scenePhase) { if scenePhase == .active { Task { await library.reload() } } }
+        .onChange(of: scenePhase, initial: true) { if scenePhase == .active { Task { await library.opened() } } }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)
         ) { _ in Task { await library.reload() } }

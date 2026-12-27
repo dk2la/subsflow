@@ -74,10 +74,13 @@ extension Subsflow {
     }
 
     /// Scans a connected Mailbox.
-    /// - Parameter range: nil for everything since the last Scan. The first Scan needs a range.
+    /// - Parameters:
+    ///   - range: nil for everything since the last Scan. The first Scan needs a range.
+    ///   - isAutomatic: whether the owner didn't ask for it. What may only be a bad moment for reading Receipts, such as in
+    ///     the background, is then tried again later and doesn't go to the review list.
     @discardableResult
     public func scan(
-        _ address: ConnectedMailbox.ID, _ range: ScanRange? = nil,
+        _ address: ConnectedMailbox.ID, _ range: ScanRange? = nil, isAutomatic: Bool = false,
         onProgress: @Sendable (ScanProgress) -> Void = { _ in }
     ) async throws -> ScanReport {
         guard let mailbox = try await mailboxes().first(where: { $0.address == address }) else {
@@ -85,14 +88,26 @@ extension Subsflow {
         }
         let interval = try (range ?? mailbox.rangeSinceLastScan(now: now())).interval(now: now())
 
-        let report = try await withMailbox(address) {
-            try await scan($0, .between(interval), onProgress: onProgress)
+        guard scanActivity.begin(address) else { throw ScanError.alreadyRunning }
+        defer { scanActivity.end(address) }
+        let report: ScanReport
+        do {
+            report = try await withMailbox(address) {
+                try await scan($0, .between(interval), isAutomatic: isAutomatic, onProgress: onProgress)
+            }
+        } catch {
+            // An interrupted Scan can carry on at once.
+            if !(error is CancellationError), !Task.isCancelled { scanActivity.postpone(address, now: now()) }
+            throw error
         }
+        scanActivity.forgetFailure(of: address)
 
         // Read again, because another device may have Scanned it meanwhile. A Scan that leaves a gap after the last one
         // doesn't count, or the gap would never be Scanned.
         let last = try await storage.mailboxes().first { $0.address == address }?.lastScan
-        if last.map({ interval.start <= $0 && $0 < interval.end }) ?? true {
+        // One in the future comes from a wrong clock, and would otherwise stay.
+        let now = now()
+        if last.map({ interval.start <= $0 && $0 < interval.end || $0 > now }) ?? true {
             try await storage.saveLastScan(of: address, interval.end)
         }
         return report
@@ -145,6 +160,7 @@ extension Subsflow {
         guard let mailbox = try await mailboxes().first(where: { $0.address == address }) else {
             throw ScanError.notConnected
         }
+        scanActivity.forgetFailure(of: address)
         return MailboxChange(mailbox: mailbox, leftovers: [leftover].compactMap(\.self))
     }
 
@@ -179,6 +195,7 @@ public enum ScanError: Error, Equatable {
     case notConnected
     /// The Mailbox was never Scanned, so the owner has to choose a time range.
     case needsRange
+    case alreadyRunning
 }
 
 extension ScanError: LocalizedError {
@@ -186,6 +203,7 @@ extension ScanError: LocalizedError {
         switch self {
         case .notConnected: "This Mailbox is no longer connected."
         case .needsRange: "Choose a time range for the first Scan."
+        case .alreadyRunning: "This Mailbox is being Scanned already."
         }
     }
 }

@@ -57,6 +57,8 @@ public struct KeychainSecrets: SecretStorage {
         switch status {
         case errSecSuccess: return
         case errSecMissingEntitlement: throw KeychainError.notSigned
+        // In the background, before the owner has unlocked the device for the first time.
+        case errSecInteractionNotAllowed: throw SecretsLocked()
         default: throw KeychainError.failed(status)
         }
     }

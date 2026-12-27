@@ -11,6 +11,7 @@ public struct Subsflow: Sendable {
     let now: @Sendable () -> Date
     let timeZone: @Sendable () -> TimeZone
     let history = UndoHistory()
+    let scanActivity = ScanActivity()
 
     /// - Parameters:
     ///   - reader: reads Receipts, unless the owner chooses OpenRouter.
@@ -42,11 +43,15 @@ public struct Subsflow: Sendable {
     ///
     /// Each email is recorded as soon as it is read, and a recorded email is never read again. Repeated,
     /// overlapping and interrupted Scans are therefore safe.
+    ///
+    /// - Parameter isAutomatic: whether the owner didn't ask for it. Emails at which the reader fails are then left for a
+    ///   later Scan, and this one throws once it has read the others.
     @discardableResult
     public func scan(
-        _ mailbox: any Mailbox, _ range: ScanRange, onProgress: @Sendable (ScanProgress) -> Void = { _ in }
+        _ mailbox: any Mailbox, _ range: ScanRange, isAutomatic: Bool = false,
+        onProgress: @Sendable (ScanProgress) -> Void = { _ in }
     ) async throws -> ScanReport {
-        var reading = EmailReading(self)
+        var reading = EmailReading(self, isAutomatic: isAutomatic)
         try await reading.checkReady()
         let address = GmailAddress.trimmed(mailbox.address)
         let interval = range.interval(now: now())
@@ -58,6 +63,7 @@ public struct Subsflow: Sendable {
         let recorded = Set(try await storage.scannedEmails().filter { $0.mailbox == address }.map(\.emailID))
 
         var report = ScanReport(emails: headers.count)
+        var leftForLater: String?
         for (index, header) in headers.enumerated() {
             try Task.checkCancellation()
             onProgress(ScanProgress(done: index, total: headers.count))
@@ -76,6 +82,10 @@ public struct Subsflow: Sendable {
             }
 
             let result = try await reading.read(email)
+            if case .readerFailed(let reason) = result, isAutomatic {
+                leftForLater = reason
+                continue
+            }
             let scanned = ScannedEmail(result, of: header, in: address)
             if case .items(let items) = result {
                 report.oneTimePayments += items.count { $0.kind == .oneTime }
@@ -88,6 +98,10 @@ public struct Subsflow: Sendable {
             try await storage.save(scanned)
         }
         onProgress(ScanProgress(done: headers.count, total: headers.count))
+        // The Scan must not count as successful, or the next one might not reach these emails.
+        if let leftForLater {
+            throw ReceiptReaderError.notReady("Some Receipts couldn't be read for now. \(leftForLater)")
+        }
         return report
     }
 

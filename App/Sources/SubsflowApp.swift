@@ -24,6 +24,10 @@ struct SubsflowApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 720)
         .windowResizability(.contentMinSize)
+        #else
+        // When the time is up, the system cancels these, and the Scans stop.
+        .backgroundTask(.appRefresh(BackgroundTime.refreshID)) { await data.scanInBackground() }
+        .backgroundTask(.processingTask(BackgroundTime.scanID)) { await data.scanInBackground() }
         #endif
     }
 }
@@ -32,6 +36,7 @@ struct SubsflowApp: App {
 private struct WindowContent: View {
     @Environment(OwnerData.self) private var data
     @Environment(LinkOpener.self) private var links
+    @Environment(\.scenePhase) private var scenePhase
     @State private var navigation = Navigation()
 
     var body: some View {
@@ -45,6 +50,8 @@ private struct WindowContent: View {
             }
         }
         .environment(navigation)
+        // Tries again if the data couldn't be opened, such as in the background.
+        .onChange(of: scenePhase) { if scenePhase == .active { Task { await data.open() } } }
         .onOpenURL(perform: navigation.open)
         .onChange(of: links.pending, initial: true) { if let url = links.take() { navigation.open(url) } }
         #if os(macOS)
