@@ -15,12 +15,15 @@ public enum SecretKey: Hashable, Sendable {
     case appPassword(String)
     /// The API key of the owner's Composio project, for every Mailbox connected through it.
     case composioKey
+    /// The owner's OpenRouter API key.
+    case openRouterKey
 
     /// Identifies the secret where it is kept, so it never changes.
     public var name: String {
         switch self {
         case .appPassword(let address): "app-password/\(address)"
         case .composioKey: "composio-key"
+        case .openRouterKey: "openrouter-key"
         }
     }
 }

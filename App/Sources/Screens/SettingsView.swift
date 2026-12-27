@@ -21,6 +21,7 @@ struct SettingsView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    ReadingSettingsGroup()
                     ReminderSettings()
                     ComposioSettings()
                 }

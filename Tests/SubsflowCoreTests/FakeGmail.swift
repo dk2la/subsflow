@@ -31,6 +31,11 @@ final class FakeGmail: MailboxConnector {
     static let composioRefused = MailboxError.signInRefused("Composio refused.")
     let composio = Mutex(Composio())
     private let accounts = Mutex<[String: Account]>([:])
+    private let opened = Mutex<[GmailMessageID]>([])
+
+    /// The emails whose text was downloaded, from any account.
+    var openedIDs: [GmailMessageID] { opened.withLock { $0 } }
+    func forgetOpened() { opened.withLock { $0 = [] } }
 
     init(_ accounts: [String: [FakeMailbox.Message]] = ["owner@example.com": []], password: String = "abcd efgh") {
         for (address, messages) in accounts { set(address, password: password, messages) }
@@ -51,12 +56,16 @@ final class FakeGmail: MailboxConnector {
             guard let account, account.password == secret.value else {
                 return FakeMailbox([], address: mailbox.address, problem: Self.refused)
             }
-            return FakeMailbox(account.messages, address: mailbox.address, problem: account.problem)
+            return FakeMailbox(account.messages, address: mailbox.address, problem: account.problem) { id in
+                self.opened.withLock { $0.append(id) }
+            }
         case .composio(let id):
             guard let account, composio.withLock({ $0.projects[secret.value]?[id] }) == mailbox.address else {
                 return FakeMailbox([], address: mailbox.address, problem: Self.composioRefused)
             }
-            return FakeMailbox(account.messages, address: mailbox.address, problem: account.problem)
+            return FakeMailbox(account.messages, address: mailbox.address, problem: account.problem) { id in
+                self.opened.withLock { $0.append(id) }
+            }
         }
     }
 

@@ -80,9 +80,27 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
 
 - `Library.scans` holds the connected Mailboxes, their Scans and what waits for review. `Screen` lists the screens that
   take the place of a Subscription; setting `Navigation`'s `screen` opens one.
+- `Library.openRouter` holds how this device reads Receipts, the OpenRouter settings, and the Receipts being sent one by
+  one. Its settings are the group `ReadingSettingsGroup`.
 - To try Mailboxes and the review list without an account or Apple Intelligence, also set `SUBSFLOW_FAKE_GMAIL=1`.
-  Any address works with any app password except `wrong`, and one that starts with `broken` connects but can't be
-  Scanned. This is left out of release builds.
+  Any address works with any app password or Composio key except `wrong`. Composio's sign-in opens example.com and
+  succeeds after a few seconds. What an address starts with makes something go wrong: `broken` can't be Scanned,
+  `ended` loses its connection, `slow` takes a minute to sign in, and `kept` can't be removed from Composio. OpenRouter is made up too: it takes any key except `wrong`, reads the Thai Receipt and fails on the Russian
+  one. This is left out of release builds.
+
+## Widgets
+
+The widget is the target `SubsflowWidget`, in `Widget`. It is a separate process and never opens the store, because a
+second process there could disturb syncing. Instead `Library` hands every change to `WidgetUpdater`, which saves a
+`RenewalForecast` as a small file in the App Group. The store stays where it is.
+
+- The core decides what the widget lists. `RenewalForecast.days` works out the coming days, so a passed renewal moves
+  on without the app.
+- The widget compiles the files it needs from `Sources`, listed in `project.yml`. Add a file there when it needs more.
+- The small widget shows one Subscription, because the system gives it only one link. The others show as many as fit.
+- Own choices: T3 Code has no widgets. They use the `card` colour and the list's text styles, and the end of a Trial is
+  in the Trial's status colour.
+- A store set with `SUBSFLOW_STORE` never reaches the widget. A build without an App Group shows "Not set up".
 
 ## Build
 

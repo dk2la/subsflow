@@ -64,8 +64,14 @@ extension Subsflow {
         }
     }
 
-    /// Throws `ReceiptReaderError` if Receipts can't be read now, which would stop any Scan.
-    public func checkReader() async throws { try await reader.checkReady() }
+    /// Throws `ReceiptReaderError` if Receipts can't be read now, which would stop any Scan. For OpenRouter it only looks
+    /// for a key and a model, without a request, so it can be called often. A Scan checks whether they work.
+    public func checkReader() async throws {
+        switch await readingSettings().reader {
+        case .onDevice: try await reader.checkReady()
+        case .openRouter: _ = try await openRouterReader()
+        }
+    }
 
     /// Scans a connected Mailbox.
     /// - Parameter range: nil for everything since the last Scan. The first Scan needs a range.
@@ -79,11 +85,9 @@ extension Subsflow {
         }
         let interval = try (range ?? mailbox.rangeSinceLastScan(now: now())).interval(now: now())
 
-        guard let secret = try await secrets.secret(mailbox.connection.secretKey(for: address)) else {
-            throw mailbox.missingSecret
+        let report = try await withMailbox(address) {
+            try await scan($0, .between(interval), onProgress: onProgress)
         }
-        let gmail = try await connector.open(mailbox, secret: secret)
-        let report = try await closing(gmail) { try await scan(gmail, .between(interval), onProgress: onProgress) }
 
         // Read again, because another device may have Scanned it meanwhile. A Scan that leaves a gap after the last one
         // doesn't count, or the gap would never be Scanned.
@@ -92,6 +96,22 @@ extension Subsflow {
             try await storage.saveLastScan(of: address, interval.end)
         }
         return report
+    }
+
+    /// Opens a connected Mailbox through its connection, and closes it afterwards.
+    func withMailbox<Result>(
+        _ address: ConnectedMailbox.ID, _ work: (any Mailbox) async throws -> Result
+    ) async throws -> Result {
+        // Something found by another device may have another spelling of the address.
+        let same = GmailAddress.canonical(address)
+        guard let mailbox = try await mailboxes().first(where: { GmailAddress.canonical($0.address) == same }) else {
+            throw ScanError.notConnected
+        }
+        guard let secret = try await secrets.secret(mailbox.connection.secretKey(for: mailbox.address)) else {
+            throw mailbox.missingSecret
+        }
+        let gmail = try await connector.open(mailbox, secret: secret)
+        return try await closing(gmail) { try await work(gmail) }
     }
 
     func closing<Result>(_ mailbox: any Mailbox, _ work: () async throws -> Result) async throws -> Result {

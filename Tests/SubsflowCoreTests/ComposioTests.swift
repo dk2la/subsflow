@@ -103,6 +103,19 @@ import Testing
         #expect(try await core.mailboxes().map(\.lastScan) == [now])
     }
 
+    @Test func aReceiptFoundBeforeTheSwitchCanStillBeSentToOpenRouter() async throws {
+        let owner = try await OpenRouterOwner()
+        try await owner.setUpOpenRouter()
+        try await owner.scan()
+        let receipt = try #require(try await owner.core.unreadableReceipts().first)
+
+        try await owner.core.connectThroughComposio(self.owner, key: key) { _ in }
+        try await owner.core.readWithOpenRouter(receipt.emailID, in: receipt.mailbox)
+
+        #expect(owner.openRouter.receivedIDs == [receipt.emailID])
+        #expect(try await owner.core.unreadableReceipts().isEmpty)
+    }
+
     @Test func switchingToComposioForgetsTheAppPassword() async throws {
         let core = core()
         try await core.connect(owner, appPassword: password)
