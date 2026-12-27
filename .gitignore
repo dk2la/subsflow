@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+
+# Local values and anything a Scan might be saved to. This repository is public.
+.env
+.env.*
+*.eml
+*.mbox
+/scans/
