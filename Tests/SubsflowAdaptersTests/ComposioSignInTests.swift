@@ -112,4 +112,67 @@ import Testing
             return
         }
     }
+
+    // MARK: Waiting for the owner
+
+    /// The iPhone app is suspended while the owner is in the browser, which can end a request in any of these ways.
+    @Test func losingTheConnectionWhileWaitingDoesNotEndTheSignIn() async throws {
+        let composio = newProject(["INITIATED", "ACTIVE"])
+        composio.state.withLock {
+            $0.exceptions = [.networkConnectionLost, .notConnectedToInternet, .timedOut, .cannotFindHost].map {
+                .init(request: "GET connected_accounts/ca_new", error: $0)
+            }
+        }
+        #expect(try await signIn(composio).0.accountID == "ca_new")
+    }
+
+    @Test func stayingOfflineEndsTheWait() async throws {
+        let composio = newProject(["INITIATED"])
+        composio.state.withLock {
+            $0.exceptions = Array(
+                repeating: .init(request: "GET connected_accounts/ca_new", error: .notConnectedToInternet), count: 1000)
+        }
+        let error = await #expect(throws: MailboxError.self) { try await signIn(composio) }
+        guard case .unreachable = error else { return #expect(Bool(false), "Got \(String(describing: error))") }
+    }
+
+    /// Otherwise the owner could still finish in the browser, and Composio would hold access nobody knows about.
+    @Test func aSignInTheOwnerGivesUpIsTakenBack() async throws {
+        let composio = newProject(Array(repeating: "INITIATED", count: 1000))
+        let client = composio.client(pause: { _ in throw CancellationError() })
+        await #expect(throws: CancellationError.self) {
+            try await ComposioSignIn(client: client).mailbox(for: "owner@example.com") { _ in }
+        }
+        #expect(composio.requests.last?.name == "DELETE connected_accounts/ca_new")
+        #expect(composio.requests.last?.query == [:], "Revoking could end another Mailbox's connection")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func takingBackWorksInACancelledTask() async throws {
+        let composio = newProject(Array(repeating: "INITIATED", count: 1000))
+        let client = ComposioClient(
+            key: ComposioKey("ak_secret"),
+            send: { request in
+                try Task.checkCancellation()
+                return try composio.answer(request)
+            }, pause: { _ in try await Task.sleep(for: .milliseconds(1)) })
+        let (opened, open) = AsyncStream.makeStream(of: Void.self)
+        let task = Task {
+            try await ComposioSignIn(client: client).mailbox(for: "owner@example.com") { _ in open.yield() }
+        }
+        for await _ in opened { break }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(composio.requests.last?.name == "DELETE connected_accounts/ca_new")
+    }
+
+    @Test func aBrowserThatDoesNotOpenIsAnErrorAndLeavesNothing() async throws {
+        struct NoBrowser: Error {}
+        let composio = newProject(["INITIATED"])
+        await #expect(throws: NoBrowser.self) {
+            try await ComposioSignIn(client: composio.client()).mailbox(for: "owner@example.com") { _ in
+                throw NoBrowser()
+            }
+        }
+        #expect(composio.requests.last?.name == "DELETE connected_accounts/ca_new")
+    }
 }

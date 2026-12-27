@@ -319,6 +319,36 @@ import Testing
         }
     }
 
+    // MARK: Correcting
+
+    /// The Mac couldn't read the email, and saves its own record of it last.
+    @Test(arguments: [true, false])
+    func aCorrectedOrFilledInReceiptCountsOnBoth(isFilledIn: Bool) async throws {
+        let phone = isFilledIn ? FakeICloud.Device(in: folder, "blind phone", reader: BlindReader()) : phone
+        let mac = FakeICloud.Device(in: folder, "blind mac", reader: BlindReader())
+        let core = try phone.open(on: "2026-12-26")
+        try await core.scan(OneEmail(), .last(days: 30))
+        let details = SubscriptionDetails(
+            name: "Streamly", price: Money(349, "THB"),
+            renewal: RenewalSchedule(every: RenewalInterval(1, .month), next: CalendarDay("2027-01-20")!),
+            category: .entertainment)
+        if isFilledIn {
+            try await core.confirm(try #require(try await core.unreadableReceipts().first), as: details)
+        } else {
+            try await core.confirm(try #require(try await core.findings().first).id, as: details)
+        }
+        try await mac.open(on: "2026-12-26").scan(OneEmail(), .last(days: 30))
+        try iCloud.sync(phone, mac)
+
+        for device in [phone, mac] {
+            let core = try device.open(on: "2026-12-26")
+            let id = try #require(try await core.subscriptions().matching().first).id
+            #expect(try await core.charges().of(id).map(\.amount) == [Money(349, "THB")])
+            #expect(try await core.unreadableReceipts().isEmpty)
+            #expect(try await core.findings().isEmpty)
+        }
+    }
+
     // MARK: Dismissing
 
     @Test(arguments: [true, false])

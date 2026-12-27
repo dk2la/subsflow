@@ -23,6 +23,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     ReadingSettingsGroup()
                     ReminderSettings()
+                    ComposioSettings()
                 }
                 .padding(20)
                 .frame(maxWidth: Metrics.contentMaxWidth)

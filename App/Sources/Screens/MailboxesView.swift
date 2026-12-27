@@ -9,9 +9,8 @@ struct MailboxesView: View {
     @State private var dialog: OpenDialog?
 
     private enum OpenDialog {
-        case newPassword(ConnectedMailbox.ID)
         case scan(ConnectedMailbox.ID)
-        case disconnect(ConnectedMailbox.ID)
+        case disconnect(ConnectedMailbox)
     }
 
     private var scans: Scans { library.scans }
@@ -37,6 +36,9 @@ struct MailboxesView: View {
                 }
             }
             if let problem = library.problem { ProblemText(text: problem) }
+            ForEach(scans.leftovers, id: \.self) { leftover in
+                LeftoverNotice(leftover: leftover) { scans.dismiss(leftover) }
+            }
             if scans.mailboxes.isEmpty {
                 NoteText(text: "No Mailboxes yet. Connect one to find Subscriptions in its Receipts.")
             } else {
@@ -45,7 +47,8 @@ struct MailboxesView: View {
                         MailboxRow(
                             mailbox: mailbox, activity: scans.activity[mailbox.id],
                             problem: scans.problems[mailbox.id],
-                            scan: { scan(mailbox) }, stop: { scans.stop(mailbox.id) }, menu: menu(for: mailbox))
+                            scan: { scan(mailbox) }, stop: { scans.stop(mailbox.id) },
+                            connect: { workspace.connect(mailbox, through: $0) }, menu: menu(for: mailbox))
                     }
                 }
             }
@@ -53,19 +56,12 @@ struct MailboxesView: View {
         }
         .themeDialog(isPresented: dialog != nil) {
             switch dialog {
-            case .newPassword(let address):
-                ConnectMailboxDialog(
-                    address: address,
-                    connect: {
-                        _ = try await scans.connect($0, appPassword: $1)
-                        dialog = nil
-                    }, close: { dialog = nil })
             case .scan(let address):
                 ScanRangeDialog(
                     address: address, scan: { scans.start(address, $0) }, close: { dialog = nil })
-            case .disconnect(let address):
+            case .disconnect(let mailbox):
                 DisconnectDialog(
-                    address: address, disconnect: { try await scans.disconnect(address) }, close: { dialog = nil })
+                    mailbox: mailbox, disconnect: { try await scans.disconnect(mailbox.id) }, close: { dialog = nil })
             case nil: EmptyView()
             }
         }
@@ -78,9 +74,10 @@ struct MailboxesView: View {
     private func menu(for mailbox: ConnectedMailbox) -> [MenuEntry] {
         [
             .item("Scan a time range…") { dialog = .scan(mailbox.id) },
-            .item("New app password…") { dialog = .newPassword(mailbox.id) },
+            .item(mailbox.kind.renewal) { workspace.connect(mailbox, through: mailbox.kind) },
+            .item(mailbox.kind.other.switching) { workspace.connect(mailbox, through: mailbox.kind.other) },
             .separator,
-            .item("Disconnect…", isDestructive: true) { dialog = .disconnect(mailbox.id) },
+            .item("Disconnect…", isDestructive: true) { dialog = .disconnect(mailbox) },
         ]
     }
 }
@@ -88,13 +85,35 @@ struct MailboxesView: View {
 private struct MailboxRow: View {
     let mailbox: ConnectedMailbox
     let activity: Scans.Activity?
-    let problem: String?
+    let problem: Scans.Problem?
     let scan: () -> Void
     let stop: () -> Void
+    let connect: (ConnectionKind) -> Void
     let menu: [MenuEntry]
     @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            summary
+            if let problem {
+                ProblemText(text: problem.text)
+                if problem.needsOwner {
+                    HStack(spacing: 8) {
+                        Button(mailbox.kind.renewal) { connect(mailbox.kind) }
+                        Button("Switch…") { connect(mailbox.kind.other) }
+                            .accessibilityLabel(mailbox.kind.other.switching)
+                    }
+                    .buttonStyle(.theme(.outline, size: .small))
+                    .padding(.top, 4)
+                }
+            }
+        }
+        .padding(.horizontal, isCompact ? 12 : 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+    }
+
+    private var summary: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(mailbox.address)
@@ -106,7 +125,6 @@ private struct MailboxRow: View {
                     .textStyle(.extraSmall)
                     .monospacedDigit()
                     .foregroundStyle(ThemeColor.mutedForeground)
-                if let problem { ProblemText(text: problem) }
             }
             Spacer(minLength: 0)
             switch activity {
@@ -124,9 +142,6 @@ private struct MailboxRow: View {
                 .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                 .accessibilityLabel("More actions for \(mailbox.address)")
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 8)
-        .frame(minHeight: 52)
     }
 
     private var status: String {
@@ -134,7 +149,7 @@ private struct MailboxRow: View {
         case .waiting: "Waiting for another Scan"
         case .scanning(let progress?): "Scanning \(progress.done) of \(progress.total) emails"
         case .scanning(nil): "Looking for emails"
-        case nil: mailbox.lastScan.map { "App password · Last Scan \($0.momentText)" } ?? "App password · Not Scanned yet"
+        case nil: "\(mailbox.kind.name) · " + (mailbox.lastScan.map { "Last Scan \($0.momentText)" } ?? "Not Scanned yet")
         }
     }
 }

@@ -24,7 +24,9 @@ final class FakeComposio: Sendable {
     /// An answer given once, instead of the usual one, to the next request with this name.
     struct Exception {
         var request: String
-        var status: Int
+        var status: Int = 200
+        /// Thrown instead of an answer.
+        var error: URLError.Code?
         var headers: [String: String] = [:]
         var body = #"{"error":{"message":"echoes ak_secret","status":0,"request_id":"req_1"}}"#
     }
@@ -56,15 +58,17 @@ final class FakeComposio: Sendable {
     var requests: [Request] { state.withLock { $0.requests } }
     var pauses: [Duration] { state.withLock { $0.pauses } }
 
-    func client(key: String = "ak_secret") -> ComposioClient {
+    func client(
+        key: String = "ak_secret", pause: (@Sendable (Duration) async throws -> Void)? = nil
+    ) -> ComposioClient {
         ComposioClient(
             key: ComposioKey(key), send: { try self.answer($0) },
-            pause: { length in self.state.withLock { $0.pauses.append(length) } })
+            pause: pause ?? { length in self.state.withLock { $0.pauses.append(length) } })
     }
 
     // MARK: Answers
 
-    private func answer(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
+    func answer(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
         let url = request.url!
         let prefix = "https://backend.composio.dev/api/v3.1/"
         guard url.absoluteString.hasPrefix(prefix), request.value(forHTTPHeaderField: "x-api-key") == "ak_secret" else {
@@ -92,6 +96,7 @@ final class FakeComposio: Sendable {
             state.requests.append(Request(name: name, query: query, body: request.httpBody))
             if let index = state.exceptions.firstIndex(where: { $0.request == name }) {
                 let exception = state.exceptions.remove(at: index)
+                if let error = exception.error { throw URLError(error) }
                 return reply(url, exception.status, Data(exception.body.utf8), exception.headers)
             }
             if name.hasPrefix("Gmail ") {
@@ -164,7 +169,9 @@ final class FakeComposio: Sendable {
                 return try reply(url, 200, json(["id": id, "status": state.statuses[id] ?? "FAILED"]))
             }
             if name == "DELETE connected_accounts/\(id)" {
-                state.statuses[id] = nil
+                guard state.statuses.removeValue(forKey: id) != nil || state.pending.removeValue(forKey: id) != nil else {
+                    return reply(url, 404, Data("{}".utf8))
+                }
                 return try reply(url, 200, json(["success": true]))
             }
             throw Unexpected(request: name)

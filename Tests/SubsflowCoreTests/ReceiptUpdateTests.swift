@@ -519,6 +519,19 @@ struct FakeMail {
         try await core.scan(FakeMailbox(messages, address: address), .last(days: 1))
     }
 
+    /// An email of that day that the reader can't read.
+    func receiveUnreadable(_ day: String) async throws -> UnreadableReceipt {
+        let number = await count.next()
+        let core = Subsflow(
+            reader: FakeReader(.couldNotRead(reason: "Unclear.")), storage: storage,
+            now: { CalendarDay.on(day).date.addingTimeInterval(86_399) }, timeZone: { .gmt })
+        let sent = message(
+            UInt64(number), "Receipt \(number)",
+            daysAgo: CalendarDay.on("2026-12-26").date.timeIntervalSince(CalendarDay.on(day).date) / 86_400)
+        try await core.scan(FakeMailbox([sent]), .last(days: 2))
+        return try #require(try await core.unreadableReceipts().first)
+    }
+
     /// Such as `2026-12-05 9.99 EUR confirmed`, newest first.
     func history(_ id: UUID) async throws -> [String] {
         try await core.charges().of(id).map { "\($0.day) \($0.amount.amount) \($0.amount.currency) \($0.status)" }

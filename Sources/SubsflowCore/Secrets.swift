@@ -13,6 +13,8 @@ public struct Secret: Sendable, CustomStringConvertible, CustomDebugStringConver
 public enum SecretKey: Hashable, Sendable {
     /// The app password of the Mailbox with this address.
     case appPassword(String)
+    /// The API key of the owner's Composio project, for every Mailbox connected through it.
+    case composioKey
     /// The owner's OpenRouter API key.
     case openRouterKey
 
@@ -20,6 +22,7 @@ public enum SecretKey: Hashable, Sendable {
     public var name: String {
         switch self {
         case .appPassword(let address): "app-password/\(address)"
+        case .composioKey: "composio-key"
         case .openRouterKey: "openrouter-key"
         }
     }

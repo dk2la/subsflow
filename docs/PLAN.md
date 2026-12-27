@@ -37,7 +37,7 @@ The key is shared by all your devices. The reader, the model and the automatic s
 
 ### Reviewing what was found
 - New finds wait for you to confirm, edit or dismiss them. A dismissed one comes back only if the same service sends a new receipt. Older receipts found by a later scan don't bring it back.
-- Receipts that couldn't be read can be filled in by hand.
+- Receipts that couldn't be read can be filled in by hand. For something you already track, they count like any other receipt.
 - Receipts for subscriptions you already confirmed update them automatically. Price changes are flagged.
 - A Receipt counts for a renewal if it is at most a quarter of the interval away from it, and never more than two weeks: 7 days for a monthly renewal, 1 for a weekly one. One further away is a separate Charge, and the next renewal is counted from it.
 - Your own changes win over Receipts dated up to that day. Later Receipts change a price or interval only if they say something else than the Receipt before them.
