@@ -3,7 +3,7 @@ import SubsflowCore
 import SwiftData
 
 /// What a Scan learned from one email. No email text, because it syncs: only the extracted details, or the sender and
-/// subject of a Receipt that couldn't be read.
+/// subject of a Receipt that couldn't be read, until the owner has dealt with it.
 @Model
 final class StoredScannedEmail: SyncedRecord {
     var mailbox = ""
@@ -68,6 +68,18 @@ extension SwiftDataStorage {
                     $0.outcome = try JSONEncoder().encode(email.outcome)
                     $0.confirmed = email.confirmed.isEmpty ? Data() : try JSONEncoder().encode(email.confirmed.sorted())
                 }
+            }
+        }
+    }
+
+    public func forgetSenders(of emails: Set<EmailReference>) throws {
+        let writer = writer
+        try write {
+            for record in try records(#Predicate<StoredScannedEmail> { $0.writer == writer }) {
+                guard let email = record.email, emails.contains(email.email), case .unreadable(let receipt) = email.outcome,
+                    receipt != receipt.withoutSender
+                else { continue }
+                record.outcome = try JSONEncoder().encode(ScannedEmail.Outcome.unreadable(receipt.withoutSender))
             }
         }
     }

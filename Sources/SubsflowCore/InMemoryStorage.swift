@@ -17,6 +17,13 @@ public actor InMemoryStorage: Storage {
 
     public func save(_ emails: [ScannedEmail]) { for email in emails { self.emails[email.email] = email } }
 
+    public func forgetSenders(of emails: Set<EmailReference>) {
+        for email in emails {
+            guard case .unreadable(let receipt) = self.emails[email]?.outcome else { continue }
+            self.emails[email]?.outcome = .unreadable(receipt.withoutSender)
+        }
+    }
+
     public func subscriptions() -> [Subscription] { Array(tracked.values) }
 
     public func save(_ subscription: Subscription) { tracked[subscription.id] = subscription }

@@ -12,6 +12,10 @@ public protocol ScannedEmailStorage: Sendable {
     /// Saves what was learned from some emails, replacing anything earlier about them. Saves all of them, or none if it
     /// fails.
     func save(_ emails: [ScannedEmail]) async throws
+
+    /// Deletes the sender and subject of those that couldn't be read, as far as this device saved them. It doesn't make
+    /// what this device saved the latest.
+    func forgetSenders(of emails: Set<EmailReference>) async throws
 }
 
 /// What remains of an email once it has been read. Holds no email text.

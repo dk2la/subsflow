@@ -98,6 +98,7 @@ public struct Subsflow: Sendable {
             try await storage.save(scanned)
         }
         onProgress(ScanProgress(done: headers.count, total: headers.count))
+        try await forgetSenders()
         // The Scan must not count as successful, or the next one might not reach these emails.
         if let leftForLater {
             throw ReceiptReaderError.notReady("Some Receipts couldn't be read for now. \(leftForLater)")

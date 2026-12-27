@@ -118,6 +118,41 @@ import Testing
         #expect(try await mac.open(on: "2026-12-26").findings() == [finding])
     }
 
+    // MARK: Sender and subject
+
+    /// They are kept only while the owner needs them to recognise the Receipt. Each device forgets its own at its next Scan.
+    @Test(arguments: ["read", "filled in", "dismissed"])
+    func theSenderAndSubjectAreForgottenOnceTheyAreNotNeeded(because reason: String) async throws {
+        try await scan(phone, as: nil)
+        try iCloud.exchange(phone)
+        #expect(iCloud.holds("billing@streamly.example") && iCloud.holds("Your receipt from Streamly"))
+
+        try await scan(mac, as: reason == "read" ? [item()] : nil)
+        try iCloud.sync(phone, mac)
+        let core = try mac.open(on: "2026-12-26")
+        if let receipt = try await core.unreadableReceipts().first {
+            #expect(receipt.subject == "Your receipt from Streamly")
+            if reason == "dismissed" { try await core.dismiss(receipt) } else { try await core.confirm(receipt, as: streamly) }
+        }
+        try iCloud.sync(mac, phone)
+        for device in [phone, mac] { try await scan(device, as: [], email: 2, on: "2026-12-27") }
+        try iCloud.sync(mac, phone)
+
+        #expect(!iCloud.holds("billing@streamly.example") && !iCloud.holds("Your receipt from Streamly"))
+        #expect(try await phone.open(on: "2026-12-27").unreadableReceipts().isEmpty)
+    }
+
+    @Test(arguments: ["filled in", "dismissed"])
+    func undoingBringsTheSenderAndSubjectBack(from action: String) async throws {
+        try await scan(phone, as: nil)
+        let core = try phone.open(on: "2026-12-26")
+        let receipt = try #require(try await core.unreadableReceipts().first)
+        if action == "dismissed" { try await core.dismiss(receipt) } else { try await core.confirm(receipt, as: streamly) }
+        try await scan(phone, as: nil, email: 1)
+        try await core.undo()
+        #expect(try await core.unreadableReceipts() == [receipt])
+    }
+
     // MARK: Dismissing
 
     /// The phone doesn't know yet that the Mac tracks it.

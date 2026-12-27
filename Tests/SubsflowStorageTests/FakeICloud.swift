@@ -35,6 +35,15 @@ final class FakeICloud {
         }
     }
 
+    /// Whether anything on the server has this text in it.
+    func holds(_ text: String) -> Bool {
+        server.values.contains { record in
+            record.fields.values.contains { field in
+                (field as? String)?.contains(text) ?? (field as? Data)?.contains(Data(text.utf8)) ?? false
+            }
+        }
+    }
+
     /// Lets devices go online, in this order, until each has everything.
     func sync(_ devices: Device...) throws {
         for device in devices + devices { try exchange(device) }

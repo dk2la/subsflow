@@ -53,7 +53,7 @@ extension Subsflow {
         track: (Finding, Receipt) async throws -> UUID,
         delete: @escaping @Sendable (Subsflow, UUID) async throws -> Void
     ) async throws -> UUID {
-        try await checkIsWaiting(unreadable)
+        let unreadable = try await waiting(unreadable)
         if let day, day > today { throw ChargeError.invalid([.day]) }
         var receipt = Receipt(
             mailbox: unreadable.mailbox, emailID: unreadable.emailID, date: unreadable.date, item: item, filledIn: true,

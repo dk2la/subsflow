@@ -23,18 +23,41 @@ extension Subsflow {
 
     /// Hides a Receipt that couldn't be read for good.
     public func dismiss(_ receipt: UnreadableReceipt) async throws {
-        try await checkIsWaiting(receipt)
-        try await dismiss([DismissedReceipt(receipt.email, findingID: nil)])
+        let waiting = try await waiting(receipt)
+        try await dismiss([DismissedReceipt(receipt.email, findingID: nil)], forgetting: waiting)
+        // If this fails, the next Scan does it.
+        try? await storage.forgetSenders(of: [receipt.email])
     }
 
-    private func dismiss(_ receipts: [DismissedReceipt]) async throws {
+    /// - Parameter unreadable: what it is saved as, to bring it back.
+    private func dismiss(_ receipts: [DismissedReceipt], forgetting unreadable: UnreadableReceipt? = nil) async throws {
         try await storage.dismiss(receipts)
-        await record(UndoableChange(.dismissed, [])) { try await $0.storage.restore(receipts) }
+        await record(UndoableChange(.dismissed, [])) { core in
+            if let unreadable {
+                try await core.storage.save(ScannedEmail(unreadable.email, outcome: .unreadable(unreadable)))
+            }
+            try await core.storage.restore(receipts)
+        }
     }
 
-    func checkIsWaiting(_ receipt: UnreadableReceipt) async throws {
-        let isWaiting = try await unreadableReceipts().contains { $0.email == receipt.email }
-        guard isWaiting else { throw FindingError.notFound }
+    /// The Receipt as it is saved. Throws if it no longer waits for review.
+    func waiting(_ receipt: UnreadableReceipt) async throws -> UnreadableReceipt {
+        guard let waiting = try await unreadableReceipts().first(where: { $0.email == receipt.email }) else {
+            throw FindingError.notFound
+        }
+        return waiting
+    }
+
+    /// Deletes the senders and subjects that this device saved and that the owner no longer needs, because the Receipt has
+    /// been read, filled in or dismissed, maybe on another device.
+    func forgetSenders() async throws {
+        let emails = try await storage.scannedEmails()
+        let dismissals = Dismissals(try await storage.dismissedReceipts(), among: emails)
+        let done = emails.filter { email in
+            if case .receipts = email.outcome { return true }
+            return dismissals.hides(email)
+        }
+        try await storage.forgetSenders(of: Set(done.map(\.email)))
     }
 
     /// What was learned from emails, without the Receipts the owner dismissed.

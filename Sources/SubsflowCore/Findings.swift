@@ -40,7 +40,7 @@ public struct Receipt: Hashable, Sendable, Codable {
 }
 
 /// An email that looks like a Receipt but that the reader couldn't read, for the owner to review. The sender
-/// and subject are kept because nothing else says what it is.
+/// and subject are kept because nothing else says what it is, and only until it has been read, filled in or dismissed.
 public struct UnreadableReceipt: Hashable, Sendable, Codable {
     public var mailbox: String
     public var emailID: GmailMessageID
@@ -48,6 +48,13 @@ public struct UnreadableReceipt: Hashable, Sendable, Codable {
     public var sender: String
     public var subject: String
     public var reason: String
+
+    /// Without what only helps the owner to recognise it.
+    public var withoutSender: UnreadableReceipt {
+        var receipt = self
+        (receipt.sender, receipt.subject) = ("", "")
+        return receipt
+    }
 
     public var email: EmailReference { EmailReference(mailbox, emailID) }
 
