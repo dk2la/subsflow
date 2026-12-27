@@ -17,5 +17,6 @@ let package = Package(
         .executableTarget(name: "subsflow-scan", dependencies: ["SubsflowCore", "SubsflowAdapters"]),
         .testTarget(name: "SubsflowCoreTests", dependencies: ["SubsflowCore"]),
         .testTarget(name: "SubsflowAdaptersTests", dependencies: ["SubsflowCore", "SubsflowAdapters"]),
+        .testTarget(name: "SubsflowScanTests", dependencies: ["SubsflowCore", "subsflow-scan"]),
     ]
 )
