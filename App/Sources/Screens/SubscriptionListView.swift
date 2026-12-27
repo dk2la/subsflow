@@ -36,7 +36,7 @@ struct SubscriptionListView: View {
         .themeDialog(isPresented: isAdding) {
             SubscriptionDialog(
                 adding: SubscriptionDraft(category: query.category ?? .entertainment, today: library.today),
-                save: { selection = try await library.add($0) },
+                save: { selection = try await library.add($0, state: $1) },
                 close: { isAdding = false })
         }
     }

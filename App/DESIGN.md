@@ -29,7 +29,8 @@ their suffixes change with each release. One CSS pixel is one point.
   under T3 Code's own surface colour.
 - **Own choices.** T3 Code has no equivalent for the detail page's arrangement, its 24 px between sections and
   12 px row height padding, the sort button above the list, or for which status colour each Subscription state
-  gets: Trial `info`, Active `success`, Cancelled `warning`, Ended `mutedForeground`.
+  gets: Trial `info`, Active `success`, Cancelled `warning`, Ended `mutedForeground`. A confirmed Charge is
+  `success`, an expected one is muted and has a Confirm button.
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
 
@@ -41,7 +42,8 @@ Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources
 - A window's root view needs `.menuHost()` and then `.dialogHost()`, as in `ShellView`. After that,
   `ThemeMenu` and `.themeDialog(isPresented:)` work anywhere inside it.
 - `ThemeSelect` is a field that opens a menu, and `ThemeDayField` picks a calendar day.
-- `Sources/Library` connects the screens to the core module. Screens read `Library.subscriptions` and call its
+- `Sources/Library` connects the screens to the core module. Screens read `Library.subscriptions` and
+  `Library.charges` and call its
   methods for changes; rules stay in the core.
 - To try the app without touching real data, set `SUBSFLOW_STORE` in a debug build: `memory`, or the path of
   another store file.

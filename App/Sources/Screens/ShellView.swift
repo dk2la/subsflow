@@ -4,6 +4,7 @@ import SwiftUI
 /// The whole window: the list and the detail side by side, or one at a time when there is room for one column.
 struct ShellView: View {
     @Environment(Library.self) private var library
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selection: Subscription.ID?
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
@@ -24,6 +25,10 @@ struct ShellView: View {
         .menuHost()
         .dialogHost()
         .task { await library.reload() }
+        .onChange(of: scenePhase) { if scenePhase == .active { Task { await library.reload() } } }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)
+        ) { _ in Task { await library.reload() } }
         .environment(\.isCompactLayout, width < Metrics.compactBreakpoint)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         #if os(macOS)

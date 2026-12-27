@@ -11,6 +11,11 @@ public enum SubscriptionState: String, Hashable, Sendable, CaseIterable {
 
     /// Whether a Charge follows on the next renewal date.
     public var renews: Bool { self == .trial || self == .active }
+
+    /// The states the owner can change it to. An Ended one has no usable time left, so it can't become Cancelled.
+    public var changes: [SubscriptionState] {
+        Self.allCases.filter { $0 != self && !(self == .ended && $0 == .cancelled) }
+    }
 }
 
 extension Subscription {

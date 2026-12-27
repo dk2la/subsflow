@@ -10,6 +10,9 @@ struct SubscriptionDraft {
     var intervalUnit: RenewalInterval.Unit
     var nextRenewal: CalendarDay
     var category: Category
+    /// Chosen when adding. An edit doesn't change it.
+    var state: SubscriptionState
+    private let today: CalendarDay
     /// Nil when adding.
     private let original: SubscriptionDetails?
 
@@ -22,10 +25,13 @@ struct SubscriptionDraft {
         intervalUnit = .month
         nextRenewal = today
         self.category = category
+        state = .active
+        self.today = today
         original = nil
     }
 
-    init(editing details: SubscriptionDetails) {
+    init(editing subscription: Subscription, today: CalendarDay) {
+        let details = subscription.details
         name = details.name
         amount = Self.text(details.price.amount)
         currency = details.price.currency
@@ -33,6 +39,8 @@ struct SubscriptionDraft {
         intervalUnit = details.renewal.interval.unit
         nextRenewal = details.renewal.next
         category = details.category
+        state = subscription.state
+        self.today = today
         original = details
     }
 
@@ -46,7 +54,7 @@ struct SubscriptionDraft {
         renewal.interval = interval
         renewal.next = nextRenewal
         let details = SubscriptionDetails(name: name, price: price, renewal: renewal, category: category)
-        return details.problems.isEmpty ? details : nil
+        return details.problems(today: today, replacing: original).isEmpty ? details : nil
     }
 
     /// Nothing to say while the field is still empty: Save is off anyway.
@@ -56,6 +64,15 @@ struct SubscriptionDraft {
 
     var intervalProblem: String? {
         intervalCount.isEmpty || interval.map { $0.count > 0 } == true ? nil : "Enter a number from 1 to 999."
+    }
+
+    var nextRenewalProblem: String? {
+        // Only the date matters here, so the rest is made to be right.
+        let details = SubscriptionDetails(
+            name: "-", price: Money(1, currency), renewal: RenewalSchedule(every: .init(1, .month), next: nextRenewal),
+            category: category)
+        return details.problems(today: today, replacing: original).contains(.nextRenewal)
+            ? "This is more than a year ago." : nil
     }
 
     private var price: Money? {

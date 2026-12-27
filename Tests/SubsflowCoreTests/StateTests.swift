@@ -80,4 +80,11 @@ import Testing
     @Test func changingTheStateOfASubscriptionThatIsGoneIsAnError() async throws {
         await #expect(throws: SubscriptionError.notFound) { try await core.changeState(of: UUID(), to: .ended) }
     }
+
+    @Test func theOwnerCanChangeToAnyStateThatStillMakesSense() {
+        #expect(SubscriptionState.trial.changes == [.active, .cancelled, .ended])
+        #expect(SubscriptionState.active.changes == [.trial, .cancelled, .ended])
+        #expect(SubscriptionState.cancelled.changes == [.trial, .active, .ended])
+        #expect(SubscriptionState.ended.changes == [.trial, .active])
+    }
 }

@@ -30,6 +30,8 @@ struct ThemeDialog<Content: View>: View {
                     .textStyle(.small)
                     .foregroundStyle(ThemeColor.mutedForeground)
             }
+            // Long text wraps instead of being cut off.
+            .fixedSize(horizontal: false, vertical: true)
             .padding([.horizontal, .top], 24)
             .padding(.bottom, 12)
             ScrollView {
