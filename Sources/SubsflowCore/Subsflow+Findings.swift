@@ -57,6 +57,9 @@ extension Subsflow {
         for charge in charges { try await storage.save(charge) }
         // Last, because this is what removes the Finding. If saving stops before, it can be confirmed again.
         try await storage.save(subscription)
+        await record(UndoableChange(.confirmedFinding, [subscription.id])) {
+            try await $0.deleteSubscription(subscription.id)
+        }
         return subscription
     }
 
@@ -68,6 +71,9 @@ extension Subsflow {
         let charges = charges(of: finding) { email, line, _ in Charge.usageID(of: service.id, in: email, line: line) }
         for charge in charges { try await storage.save(charge) }
         try await storage.save(service)
+        await record(UndoableChange(.confirmedFinding, [service.id])) {
+            try await $0.deleteUsageBasedService(service.id)
+        }
         return service
     }
 

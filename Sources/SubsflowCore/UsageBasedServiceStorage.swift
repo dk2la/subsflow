@@ -10,4 +10,7 @@ public protocol UsageBasedServiceStorage: Sendable {
     func updateUsageBasedService(
         _ id: UsageBasedService.ID, _ change: @Sendable (inout UsageBasedService) -> Void
     ) async throws -> Bool
+
+    /// Deletes a Usage-based Service. False if there is none with this id.
+    func deleteUsageBasedService(_ id: UsageBasedService.ID) async throws -> Bool
 }

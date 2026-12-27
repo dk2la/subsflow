@@ -4,66 +4,38 @@ import SwiftUI
 /// The settings for Mailboxes connected through Composio.
 struct ComposioSettings: View {
     @Environment(Library.self) private var library
-    /// Nil until it is known.
-    @State private var hasKey: Bool?
-    @State private var problem: String?
-    @State private var dialog: OpenDialog?
-
-    private enum OpenDialog {
-        case enter
-        case remove
-    }
+    @Environment(Workspace.self) private var workspace
 
     var body: some View {
+        let hasKey = library.scans.hasComposioKey
         VStack(alignment: .leading, spacing: 8) {
             RowGroup(title: "Composio") {
-                SettingRow(title: "API key", detail: detail) {
-                    if hasKey == true {
+                SettingRow(
+                    title: "API key",
+                    detail: hasKey
+                        ? "Kept in the Keychain and synced through iCloud Keychain."
+                        : "This device has none. It is only needed for Mailboxes that you connect through Composio."
+                ) {
+                    if hasKey {
                         ThemeMenu(entries: [
-                            .item("Replace…") { dialog = .enter },
-                            .item("Remove…", isDestructive: true) { dialog = .remove },
+                            .item("Replace…", action: workspace.enterComposioKey),
+                            .item("Remove…", isDestructive: true, action: workspace.removeComposioKey),
                         ]) { Text("Change") }
                         .buttonStyle(.theme(.outline, size: .small))
+                        .accessibilityLabel("Change the Composio key")
                     } else {
-                        Button("Add…") { dialog = .enter }
+                        Button("Add…", action: workspace.enterComposioKey)
                             .buttonStyle(.theme(.outline, size: .small))
-                            .disabled(hasKey == nil)
+                            .accessibilityLabel("Add a Composio key")
                     }
                 }
             }
-            if let problem { ProblemText(text: problem) }
-        }
-        .task { await check() }
-        .themeDialog(isPresented: dialog != nil) {
-            switch dialog {
-            case .enter: ComposioKeyDialog(isReplacing: hasKey == true, close: finish)
-            case .remove: RemoveComposioKeyDialog(close: finish)
-            case nil: EmptyView()
-            }
-        }
-    }
-
-    private var detail: String {
-        hasKey == true
-            ? "Kept in the Keychain and synced through iCloud Keychain."
-            : "This device has none. It is only needed for Mailboxes that you connect through Composio."
-    }
-
-    private func finish() {
-        dialog = nil
-        Task { await check() }
-    }
-
-    private func check() async {
-        do {
-            (hasKey, problem) = (try await library.scans.hasComposioKey(), nil)
-        } catch {
-            (hasKey, problem) = (false, error.localizedDescription)
+            if let problem = library.scans.composioKeyProblem { ProblemText(text: problem) }
         }
     }
 }
 
-private struct ComposioKeyDialog: View {
+struct ComposioKeyDialog: View {
     let isReplacing: Bool
     let close: () -> Void
     @Environment(Library.self) private var library
@@ -105,7 +77,7 @@ private struct ComposioKeyDialog: View {
     }
 }
 
-private struct RemoveComposioKeyDialog: View {
+struct RemoveComposioKeyDialog: View {
     let close: () -> Void
     @Environment(Library.self) private var library
     @State private var problem: String?

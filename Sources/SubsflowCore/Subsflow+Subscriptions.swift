@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 extension Subsflow {
     /// The day it is for the owner now.
@@ -14,14 +15,16 @@ extension Subsflow {
     public func add(_ details: SubscriptionDetails, state: SubscriptionState = .active) async throws -> Subscription {
         let subscription = Subscription(details: try details.checked(today: today), state: state)
         try await storage.save(subscription)
+        await record(UndoableChange(.added, [subscription.id])) { try await $0.deleteSubscription(subscription.id) }
         return subscription
     }
 
     /// Replaces the details of a tracked Subscription.
     public func edit(_ id: Subscription.ID, _ details: SubscriptionDetails) async throws {
-        try await update(id) { subscription, today in
+        let change = try await update(id) { subscription, today in
             subscription.details = try details.checked(today: today, replacing: subscription.details)
         }
+        await record(.edited, [change])
     }
 }
 
@@ -40,17 +43,27 @@ extension Subsflow {
         return (subscriptions, charges)
     }
 
-    /// Changes a Subscription as it stands today, which `change` is also given.
+    /// Changes a Subscription as it stands today, which `change` is also given. Pass the result to `record` if the
+    /// owner made the change, so that it can be undone.
+    @discardableResult
     func update(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription, CalendarDay) throws -> Void
-    ) async throws {
+    ) async throws -> SubscriptionChange {
         let today = today
+        let earlier = try await storage.charges().filter { $0.itemID == id }.map(\.id)
+        let result = Mutex<SubscriptionChange?>(nil)
         let found = try await storage.updateSubscription(id) {
             let charges = $0.catchUp(to: today)
+            let before = $0
             try change(&$0, today)
+            let after = $0
+            result.withLock {
+                $0 = SubscriptionChange(before: before, after: after, charges: Set(earlier + charges.map(\.id)))
+            }
             return charges
         }
-        guard found else { throw SubscriptionError.notFound }
+        guard found, let change = result.withLock({ $0 }) else { throw SubscriptionError.notFound }
+        return change
     }
 }
 

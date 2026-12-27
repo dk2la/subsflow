@@ -14,8 +14,6 @@ struct ConnectMailboxDialog: View {
     @State private var typedAddress = ""
     @State private var password = ""
     @State private var key = ""
-    /// Nil until it is known.
-    @State private var hasKey: Bool?
     @State private var wantsOtherKey = false
     @State private var problem: String?
     @State private var phase = Phase.editing
@@ -32,7 +30,7 @@ struct ConnectMailboxDialog: View {
 
     private var address: String { mailbox?.address ?? typedAddress }
     private var isSwitching: Bool { mailbox.map { $0.kind != kind } ?? false }
-    private var needsKey: Bool { hasKey == false || wantsOtherKey }
+    private var needsKey: Bool { !library.scans.hasComposioKey || wantsOtherKey }
 
     var body: some View {
         ThemeDialog(
@@ -65,13 +63,6 @@ struct ConnectMailboxDialog: View {
                 .disabled(phase != .editing)
             }
             if let problem { ProblemText(text: problem) }
-        }
-        .task {
-            do {
-                hasKey = try await library.scans.hasComposioKey()
-            } catch {
-                (hasKey, problem) = (false, error.localizedDescription)
-            }
         }
     }
 
@@ -129,7 +120,7 @@ struct ConnectMailboxDialog: View {
         guard !address.isEmpty else { return false }
         return switch kind {
         case .appPassword: !password.isEmpty
-        case .composio: hasKey != nil && (!needsKey || !key.isEmpty)
+        case .composio: !needsKey || !key.isEmpty
         }
     }
 

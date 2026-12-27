@@ -34,6 +34,10 @@ final class Scans {
     private(set) var problems: [ConnectedMailbox.ID: Problem] = [:]
     /// Access that is no longer used but couldn't be given up, until the owner has seen it.
     private(set) var leftovers: [LeftoverAccess] = []
+    /// Whether this device has a Composio key.
+    private(set) var hasComposioKey = false
+    /// Why the Composio key can't be looked up.
+    private(set) var composioKeyProblem: String?
     /// Loads everything on screen again after a change.
     @ObservationIgnored var changed: () async -> Void = {}
     @ObservationIgnored private var tasks: [ConnectedMailbox.ID: Task<Void, Never>] = [:]
@@ -52,6 +56,11 @@ final class Scans {
         (mailboxes, findings, unreadable) = (
             try await core.mailboxes(), try await core.findings(), try await core.unreadableReceipts()
         )
+        do {
+            (hasComposioKey, composioKeyProblem) = (try await core.hasComposioKey(), nil)
+        } catch {
+            (hasComposioKey, composioKeyProblem) = (false, error.localizedDescription)
+        }
         do {
             try await core.checkReader()
             readerProblem = nil
@@ -93,14 +102,15 @@ final class Scans {
 
     // MARK: The Composio key
 
-    func hasComposioKey() async throws -> Bool { try await core.hasComposioKey() }
-
     func saveComposioKey(_ key: Secret) async throws {
         try await core.saveComposioKey(key)
         await changed()
     }
 
-    func removeComposioKey() async throws { try await core.removeComposioKey() }
+    func removeComposioKey() async throws {
+        try await core.removeComposioKey()
+        await changed()
+    }
 
     // MARK: Scans
 

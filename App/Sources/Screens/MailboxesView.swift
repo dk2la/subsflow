@@ -5,11 +5,10 @@ import SwiftUI
 struct MailboxesView: View {
     let back: (() -> Void)?
     @Environment(Library.self) private var library
+    @Environment(Workspace.self) private var workspace
     @State private var dialog: OpenDialog?
 
     private enum OpenDialog {
-        /// Connects a new Mailbox if there is none, or else changes how this one is connected.
-        case connect(ConnectedMailbox?, ConnectionKind)
         case scan(ConnectedMailbox.ID)
         case disconnect(ConnectedMailbox)
     }
@@ -18,7 +17,7 @@ struct MailboxesView: View {
 
     var body: some View {
         ScreenLayout(screen: .mailboxes, back: back) {
-            Button { dialog = .connect(nil, .appPassword) } label: {
+            Button { workspace.connectMailbox() } label: {
                 Icon(.plus)
                 Text("Connect")
             }
@@ -49,7 +48,7 @@ struct MailboxesView: View {
                             mailbox: mailbox, activity: scans.activity[mailbox.id],
                             problem: scans.problems[mailbox.id],
                             scan: { scan(mailbox) }, stop: { scans.stop(mailbox.id) },
-                            connect: { dialog = .connect(mailbox, $0) }, menu: menu(for: mailbox))
+                            connect: { workspace.connect(mailbox, through: $0) }, menu: menu(for: mailbox))
                     }
                 }
             }
@@ -57,13 +56,6 @@ struct MailboxesView: View {
         }
         .themeDialog(isPresented: dialog != nil) {
             switch dialog {
-            case .connect(let mailbox, let kind):
-                ConnectMailboxDialog(
-                    mailbox: mailbox, kind: kind,
-                    // The first Scan needs a time range, so that is the next question.
-                    connected: { dialog = mailbox?.lastScan == nil ? .scan($0) : nil },
-                    close: { dialog = nil })
-                    .id("\(mailbox?.address ?? "")/\(kind)")
             case .scan(let address):
                 ScanRangeDialog(
                     address: address, scan: { scans.start(address, $0) }, close: { dialog = nil })
@@ -82,8 +74,8 @@ struct MailboxesView: View {
     private func menu(for mailbox: ConnectedMailbox) -> [MenuEntry] {
         [
             .item("Scan a time range…") { dialog = .scan(mailbox.id) },
-            .item(mailbox.kind.renewal) { dialog = .connect(mailbox, mailbox.kind) },
-            .item(mailbox.kind.other.switching) { dialog = .connect(mailbox, mailbox.kind.other) },
+            .item(mailbox.kind.renewal) { workspace.connect(mailbox, through: mailbox.kind) },
+            .item(mailbox.kind.other.switching) { workspace.connect(mailbox, through: mailbox.kind.other) },
             .separator,
             .item("Disconnect…", isDestructive: true) { dialog = .disconnect(mailbox) },
         ]

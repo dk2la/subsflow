@@ -55,6 +55,13 @@ extension SwiftDataStorage {
         return true
     }
 
+    public func deleteUsageBasedService(_ id: UsageBasedService.ID) throws -> Bool {
+        let records = try records(ofService: id)
+        guard records.current != nil else { return false }
+        try write { try put(among: records, new: StoredUsageBasedService(id: id)) { $0.removed = true } }
+        return true
+    }
+
     /// Call it inside `write`.
     private func put(_ service: UsageBasedService, among records: [StoredUsageBasedService]) throws {
         try put(among: records, new: StoredUsageBasedService(id: service.id)) { $0.update(from: service) }
