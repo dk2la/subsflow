@@ -4,6 +4,8 @@ import SwiftUI
 struct ThemeTextField: View {
     let label: String
     @Binding var text: String
+    /// True for the field to type in as soon as it appears.
+    var startsFocused = false
     @FocusState private var isFocused: Bool
     @Environment(\.isCompactLayout) private var isCompact
 
@@ -11,6 +13,7 @@ struct ThemeTextField: View {
         let shape = RoundedRectangle(cornerRadius: Radius.large)
         TextField(label, text: $text, prompt: Text(""))
             .labelsHidden()
+            .accessibilityLabel(label)
             .textFieldStyle(.plain)
             .focused($isFocused)
             .textStyle(isCompact ? .base : .small)
@@ -24,6 +27,12 @@ struct ThemeTextField: View {
             }
             .contentShape(shape)
             .onTapGesture { isFocused = true }
+            .task {
+                guard startsFocused else { return }
+                // A field can't take focus while its dialog is still being inserted.
+                try? await Task.sleep(for: .milliseconds(50))
+                isFocused = true
+            }
     }
 }
 
@@ -40,6 +49,35 @@ struct LabeledField<Control: View>: View {
                 .accessibilityHidden(true)
             control
         }
+    }
+}
+
+/// A button that shows the chosen value and opens a menu of the others.
+struct ThemeSelect: View {
+    let label: String
+    let value: String
+    let entries: [MenuEntry]
+
+    var body: some View {
+        ThemeMenu(entries: entries, matchesButtonWidth: true) {
+            Text(value)
+            Spacer(minLength: 0)
+            Icon(.chevronDown).foregroundStyle(ThemeColor.mutedForeground)
+        }
+        .buttonStyle(.theme(.outline, fillsWidth: true))
+        .accessibilityLabel("\(label), \(value)")
+    }
+}
+
+/// What is wrong with a field or a dialog.
+struct ProblemText: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .textStyle(.extraSmall)
+            .foregroundStyle(ThemeColor.destructive)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

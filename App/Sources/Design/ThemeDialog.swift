@@ -16,6 +16,8 @@ struct ThemeDialog<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(\.isCompactLayout) private var isCompact
     @Environment(\.isMenuOpen) private var isMenuOpen
+    /// The fields scroll only when the window is too low for them, such as above a keyboard.
+    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -30,10 +32,15 @@ struct ThemeDialog<Content: View>: View {
             }
             .padding([.horizontal, .top], 24)
             .padding(.bottom, 12)
-            VStack(alignment: .leading, spacing: 16) { content }
-                .padding(.horizontal, 24)
-                .padding(.top, 4)
-                .padding(.bottom, 24)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) { content }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 4)
+                    .padding(.bottom, 24)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: contentHeight)
             footer
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -41,6 +48,7 @@ struct ThemeDialog<Content: View>: View {
             Button("Close", action: close)
                 .labelStyle(.iconOnly)
                 .buttonStyle(CloseButtonStyle())
+                .accessibilityLabel("Close")
                 .keyboardShortcut(isMenuOpen ? nil : .cancelAction)
                 .padding(8)
         }
@@ -70,7 +78,6 @@ private struct CloseButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button(role: configuration.role, action: configuration.trigger) { Icon(.close) }
             .buttonStyle(.theme(.ghost, size: .icon))
-            .accessibilityLabel("Close")
     }
 }
 

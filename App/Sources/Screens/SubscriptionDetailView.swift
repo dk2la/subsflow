@@ -1,11 +1,14 @@
+import SubsflowCore
 import SwiftUI
 
 struct SubscriptionDetailView: View {
-    let subscription: SubscriptionItem
+    let subscription: Subscription
     /// Returns to the list in a one-column layout. Nil when the list is already visible.
     let back: (() -> Void)?
-    @Environment(SampleLibrary.self) private var library
+    @Environment(Library.self) private var library
     @State private var isEditing = false
+
+    private var details: SubscriptionDetails { subscription.details }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,7 +18,7 @@ struct SubscriptionDetailView: View {
                         .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                         .accessibilityLabel("Back")
                 }
-                Text(subscription.name)
+                Text(details.name)
                     .textStyle(.small, .medium)
                     .foregroundStyle(ThemeColor.foreground)
                     .lineLimit(1)
@@ -27,8 +30,7 @@ struct SubscriptionDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     summary
-                    details
-                    charges
+                    detailRows
                 }
                 .padding(20)
                 .frame(maxWidth: Metrics.contentMaxWidth)
@@ -36,53 +38,33 @@ struct SubscriptionDetailView: View {
             }
         }
         .themeDialog(isPresented: isEditing) {
-            EditSubscriptionDialog(subscription: subscription, save: library.update) { isEditing = false }
+            SubscriptionDialog(
+                editing: details, save: { try await library.edit(subscription.id, $0) },
+                close: { isEditing = false })
         }
     }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(subscription.name)
+            Text(details.name)
                 .textStyle(.title, .semibold)
                 .foregroundStyle(ThemeColor.foreground)
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 8) {
-                Text(subscription.state.name)
-                    .textStyle(.small, .medium)
-                    .foregroundStyle(subscription.state.color)
-                Text("\(subscription.price) · \(subscription.interval)")
-                    .textStyle(.small)
-                    .monospacedDigit()
-                    .foregroundStyle(ThemeColor.mutedForeground)
-            }
+            Text("\(details.price.text) · \(details.renewal.interval.text)")
+                .textStyle(.small)
+                .monospacedDigit()
+                .foregroundStyle(ThemeColor.mutedForeground)
         }
     }
 
-    private var details: some View {
+    private var detailRows: some View {
         RowGroup(title: "Details") {
-            ValueRow(label: subscription.dateLabel, value: subscription.date)
-            ValueRow(label: "Category", value: subscription.category.name)
-            ValueRow(label: "Mailbox", value: subscription.mailbox)
-        }
-    }
-
-    private var charges: some View {
-        RowGroup(title: "Charges") {
-            if subscription.charges.isEmpty { ValueRow(label: "No Charges yet", value: "") }
-            ForEach(subscription.charges) { charge in
-                ValueRow(label: "\(charge.date) · \(charge.evidence)", value: charge.amount)
-            }
+            ValueRow(label: "Next renewal", value: details.renewal.next.text)
+            ValueRow(label: "Category", value: details.category.name)
         }
     }
 
     private var menuEntries: [MenuEntry] {
-        [.item("Edit", icon: .pencil) { isEditing = true }, .separator, .label("State")]
-            + SubscriptionState.allCases.map { state in
-                .choice(state.name, isSelected: subscription.state == state) {
-                    var changed = subscription
-                    changed.state = state
-                    library.update(changed)
-                }
-            }
+        [.item("Edit", icon: .pencil) { isEditing = true }]
     }
 }

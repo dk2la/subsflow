@@ -1,11 +1,12 @@
+import SubsflowCore
 import SwiftUI
 
 /// The sidebar: search, Categories, and the Subscriptions in the chosen one.
 struct SubscriptionListView: View {
-    @Binding var selection: SubscriptionItem.ID?
-    @Environment(SampleLibrary.self) private var library
-    @State private var category: CategoryItem?
-    @State private var search = ""
+    @Binding var selection: Subscription.ID?
+    @Environment(Library.self) private var library
+    @State private var query = SubscriptionQuery()
+    @State private var isAdding = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,18 +15,16 @@ struct SubscriptionListView: View {
                     .textStyle(.small, .medium)
                     .kerning(-0.35)
                     .foregroundStyle(ThemeColor.sidebarForeground)
+                Spacer(minLength: 0)
+                Button { isAdding = true } label: { Icon(.plus) }
+                    .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                    .accessibilityLabel("Add Subscription")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    SidebarSearchField(prompt: "Search", text: $search)
+                    SidebarSearchField(prompt: "Search", text: $query.search)
                     categories.padding(.top, 8)
-                    Text(category?.name ?? "All Subscriptions")
-                        .textStyle(.extraSmall, .medium)
-                        .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
-                        .padding(.horizontal, Metrics.rowInset)
-                        .padding(.top, 16)
-                        .padding(.bottom, 6)
-                        .accessibilityAddTraits(.isHeader)
+                    listHeader
                     list
                 }
                 .padding(.horizontal, Metrics.sidebarInset)
@@ -34,25 +33,57 @@ struct SubscriptionListView: View {
             .scrollIndicators(.never)
         }
         .background { Rectangle().fill(ThemeColor.sidebar).ignoresSafeArea() }
+        .themeDialog(isPresented: isAdding) {
+            SubscriptionDialog(
+                adding: SubscriptionDraft(category: query.category ?? .entertainment, today: library.today),
+                save: { selection = try await library.add($0) },
+                close: { isAdding = false })
+        }
     }
 
     private var categories: some View {
         VStack(spacing: 1) {
             SidebarNavigationRow(
-                title: "All", icon: .layers, count: library.count(in: nil), isCurrent: category == nil
-            ) { category = nil }
-            ForEach(CategoryItem.allCases) { item in
+                title: "All", icon: .layers, count: library.subscriptions.count(in: nil),
+                isCurrent: query.category == nil
+            ) { query.category = nil }
+            ForEach(Category.allCases, id: \.self) { category in
                 SidebarNavigationRow(
-                    title: item.name, icon: item.icon, count: library.count(in: item), isCurrent: category == item
-                ) { category = item }
+                    title: category.name, icon: category.icon, count: library.subscriptions.count(in: category),
+                    isCurrent: query.category == category
+                ) { query.category = category }
             }
         }
     }
 
+    private var listHeader: some View {
+        HStack(spacing: 0) {
+            Text(query.category?.name ?? "All Subscriptions")
+                .textStyle(.extraSmall, .medium)
+                .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            ThemeMenu(entries: [.label("Sort by")] + orderEntries) { Icon(.sort, size: 14) }
+                .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                .accessibilityLabel("Sort by, \(query.order.name)")
+        }
+        .padding(.leading, Metrics.rowInset)
+        .padding(.top, 10)
+        .padding(.bottom, 2)
+    }
+
+    private var orderEntries: [MenuEntry] {
+        SubscriptionOrder.allCases.map { order in
+            .choice(order.name, isSelected: query.order == order) { query.order = order }
+        }
+    }
+
     @ViewBuilder private var list: some View {
-        let subscriptions = library.subscriptions(in: category, matching: search)
-        if subscriptions.isEmpty {
-            Text("No Subscriptions found")
+        let subscriptions = library.subscriptions.matching(query)
+        if let problem = library.problem {
+            ProblemText(text: problem).padding(.horizontal, Metrics.rowInset)
+        } else if subscriptions.isEmpty {
+            Text(library.subscriptions.count(in: nil) == 0 ? "No Subscriptions yet" : "No Subscriptions found")
                 .textStyle(.small)
                 .foregroundStyle(ThemeColor.sidebarMutedForeground)
                 .padding(.horizontal, Metrics.rowInset)
@@ -60,41 +91,10 @@ struct SubscriptionListView: View {
         }
         LazyVStack(spacing: 1) {
             ForEach(subscriptions) { subscription in
-                SubscriptionRow(subscription: subscription, isCurrent: selection == subscription.id) {
-                    selection = subscription.id
-                }
+                SubscriptionRow(
+                    subscription: subscription, today: library.today, isCurrent: selection == subscription.id
+                ) { selection = subscription.id }
             }
-        }
-    }
-}
-
-private struct SubscriptionRow: View {
-    let subscription: SubscriptionItem
-    let isCurrent: Bool
-    let open: () -> Void
-
-    var body: some View {
-        SidebarCardRow(isCurrent: isCurrent, action: open) {
-            Icon(subscription.category.icon).foregroundStyle(ThemeColor.sidebarMutedForeground)
-            Text(subscription.name)
-                .textStyle(.small, .medium)
-                .foregroundStyle(ThemeColor.sidebarForeground)
-            Spacer(minLength: 0)
-            Text(subscription.shortDate)
-                .textStyle(.extraSmall)
-                .monospacedDigit()
-                .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
-                .fixedSize()
-        } bottom: {
-            Text(subscription.mailbox)
-                .textStyle(.extraSmall)
-                .truncationMode(.middle)
-                .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
-            Spacer(minLength: 0)
-            Text(subscription.state.name)
-                .textStyle(.extraSmall, .medium)
-                .foregroundStyle(subscription.state.color)
-                .fixedSize()
         }
     }
 }
