@@ -1,0 +1,104 @@
+import SwiftUI
+
+/// The whole window: the list and the detail side by side, or one at a time when there is room for one column.
+struct ShellView: View {
+    @Environment(SampleLibrary.self) private var library
+    @State private var selection: SubscriptionItem.ID?
+    @State private var sidebarWidth = Metrics.sidebarWidth
+    @State private var width: CGFloat = 0
+
+    private var isOneColumn: Bool {
+        #if os(iOS)
+        true
+        #else
+        width < Metrics.oneColumnBreakpoint
+        #endif
+    }
+
+    var body: some View {
+        Group {
+            if isOneColumn { oneColumn } else { twoColumns }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .menuHost()
+        .dialogHost()
+        .environment(\.isCompactLayout, width < Metrics.compactBreakpoint)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+        #if os(macOS)
+        .ignoresSafeArea(.container, edges: .top)
+        .frame(minWidth: 360, minHeight: 480)
+        .background(WindowSetup())
+        #endif
+    }
+
+    private var twoColumns: some View {
+        HStack(spacing: 0) {
+            SubscriptionListView(selection: $selection)
+                .frame(width: sidebarWidth)
+                .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
+                .zIndex(1)
+            if let subscription {
+                SubscriptionDetailView(subscription: subscription, back: nil)
+                    .id(subscription.id)
+            } else {
+                Text("Select a Subscription")
+                    .textStyle(.small)
+                    .foregroundStyle(ThemeColor.mutedForeground)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    private var oneColumn: some View {
+        ZStack {
+            SubscriptionListView(selection: $selection)
+                .accessibilityHidden(subscription != nil)
+            if let subscription {
+                SubscriptionDetailView(subscription: subscription, back: { selection = nil })
+                    .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
+                    .transition(.move(edge: .trailing))
+                    .simultaneousGesture(swipeBack)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: selection)
+    }
+
+    /// Stands in for the system's back gesture, which needs a navigation bar this design doesn't have.
+    private var swipeBack: some Gesture {
+        DragGesture(minimumDistance: 20).onEnded { drag in
+            if drag.startLocation.x < 24, drag.translation.width > 80 { selection = nil }
+        }
+    }
+
+    private var subscription: SubscriptionItem? {
+        selection.flatMap(library.subscription(id:))
+    }
+}
+
+/// The hairline between the columns, with a wider invisible area to drag.
+private struct SidebarResizeHandle: View {
+    @Binding var width: CGFloat
+    @State private var startWidth: CGFloat?
+
+    var body: some View {
+        Rectangle().fill(ThemeColor.sidebarBorder)
+            .frame(width: 1)
+            .overlay {
+                Color.clear
+                    .frame(width: 16)
+                    .contentShape(Rectangle())
+                    #if os(macOS)
+                    .pointerStyle(.columnResize)
+                    #endif
+                    .gesture(
+                        DragGesture(coordinateSpace: .global)
+                            .onChanged { drag in
+                                let start = startWidth ?? width
+                                startWidth = start
+                                width = min(max(start + drag.translation.width, Metrics.sidebarWidth), 480)
+                            }
+                            .onEnded { _ in startWidth = nil })
+            }
+            .accessibilityHidden(true)
+    }
+}
