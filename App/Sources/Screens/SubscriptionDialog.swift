@@ -6,7 +6,7 @@ struct SubscriptionDialog: View {
     private let title: String
     private let saveTitle: String
     private let isNew: Bool
-    private let save: (SubscriptionDetails) async throws -> Void
+    private let save: (SubscriptionDetails, SubscriptionState) async throws -> Void
     private let close: () -> Void
     @State private var draft: SubscriptionDraft
     @State private var isSaving = false
@@ -14,7 +14,8 @@ struct SubscriptionDialog: View {
 
     /// - Parameter save: closes the dialog if it succeeds, and shows what went wrong if it throws.
     init(
-        adding draft: SubscriptionDraft, save: @escaping (SubscriptionDetails) async throws -> Void,
+        adding draft: SubscriptionDraft,
+        save: @escaping (SubscriptionDetails, SubscriptionState) async throws -> Void,
         close: @escaping () -> Void
     ) {
         (title, saveTitle, isNew) = ("Add Subscription", "Add", true)
@@ -23,12 +24,14 @@ struct SubscriptionDialog: View {
     }
 
     init(
-        editing details: SubscriptionDetails, save: @escaping (SubscriptionDetails) async throws -> Void,
+        editing subscription: Subscription, today: CalendarDay,
+        save: @escaping (SubscriptionDetails) async throws -> Void,
         close: @escaping () -> Void
     ) {
         (title, saveTitle, isNew) = ("Edit Subscription", "Save", false)
-        _draft = State(initialValue: SubscriptionDraft(editing: details))
-        (self.save, self.close) = (save, close)
+        _draft = State(initialValue: SubscriptionDraft(editing: subscription, today: today))
+        self.save = { details, _ in try await save(details) }
+        self.close = close
     }
 
     var body: some View {
@@ -47,8 +50,8 @@ struct SubscriptionDialog: View {
                 ThemeTextField(label: "Name", text: $draft.name, startsFocused: isNew)
             }
             HStack(alignment: .top, spacing: 12) {
-                LabeledField(label: "Price") {
-                    ThemeTextField(label: "Price", text: $draft.amount)
+                LabeledField(label: priceLabel) {
+                    ThemeTextField(label: priceLabel, text: $draft.amount)
                         #if os(iOS)
                         .keyboardType(.decimalPad)
                         #endif
@@ -70,8 +73,18 @@ struct SubscriptionDialog: View {
                     ThemeSelect(label: "Period", value: unitName(draft.intervalUnit), entries: unitEntries)
                 }
             }
+            if isNew {
+                LabeledField(label: "State") {
+                    ThemeSelect(label: "State", value: draft.state.name, entries: stateEntries)
+                }
+            }
             HStack(alignment: .top, spacing: 12) {
-                LabeledField(label: "Next renewal") { ThemeDayField(label: "Next renewal", day: $draft.nextRenewal) }
+                if let label = draft.state.dateLabel {
+                    LabeledField(label: label) {
+                        ThemeDayField(label: label, day: $draft.nextRenewal)
+                        if let problem = draft.nextRenewalProblem { ProblemText(text: problem) }
+                    }
+                }
                 LabeledField(label: "Category") {
                     ThemeSelect(label: "Category", value: draft.category.name, entries: categoryEntries)
                 }
@@ -85,12 +98,20 @@ struct SubscriptionDialog: View {
         isSaving = true
         Task {
             do {
-                try await save(details)
+                try await save(details, draft.state)
                 close()
             } catch {
                 problem = error.localizedDescription
                 isSaving = false
             }
+        }
+    }
+
+    private var priceLabel: String { draft.state == .trial ? "Regular price" : "Price" }
+
+    private var stateEntries: [MenuEntry] {
+        [SubscriptionState.active, .trial].map { state in
+            .choice(state.name, isSelected: draft.state == state) { draft.state = state }
         }
     }
 

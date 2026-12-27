@@ -7,9 +7,11 @@ public struct Subscription: Hashable, Sendable, Identifiable {
     /// What the owner can edit. Anything only the core changes belongs next to it, not in it, so that saving
     /// an edit never overwrites it.
     public var details: SubscriptionDetails
+    public var state: SubscriptionState
 
-    public init(id: UUID = UUID(), details: SubscriptionDetails) {
+    public init(id: UUID = UUID(), details: SubscriptionDetails, state: SubscriptionState = .active) {
         self.id = id
+        self.state = state
         self.details = details
     }
 }
@@ -17,8 +19,9 @@ public struct Subscription: Hashable, Sendable, Identifiable {
 /// The details of a Subscription that the owner enters and edits.
 public struct SubscriptionDetails: Hashable, Sendable {
     public var name: String
-    /// The price of one renewal.
+    /// The price of one renewal. For a Trial, the regular price it converts to.
     public var price: Money
+    /// Its next date is the day a Trial ends and the last usable day of a Cancelled Subscription.
     public var renewal: RenewalSchedule
     public var category: Category
 

@@ -11,8 +11,11 @@ import Testing
     deinit { try? FileManager.default.removeItem(at: folder) }
 
     /// A new core on the same store, in a folder that doesn't exist at first.
-    private func open() throws -> Subsflow {
-        Subsflow(reader: reader, storage: try SwiftDataStorage(url: folder.appending(path: "Subsflow.store")))
+    private func open(on day: String = "2026-12-26") throws -> Subsflow {
+        let now = CalendarDay(day)!.date
+        return Subsflow(
+            reader: reader, storage: try SwiftDataStorage(url: folder.appending(path: "Subsflow.store")), now: { now },
+            timeZone: { .gmt })
     }
 
     private let slate = SubscriptionDetails(
@@ -55,6 +58,30 @@ import Testing
         #expect(reopened.next.description == "2027-02-28")
         reopened.advance()
         #expect(reopened.next.description == "2027-03-31")
+    }
+
+    @Test(arguments: SubscriptionState.allCases)
+    func aStateIsStillThere(state: SubscriptionState) async throws {
+        let id = try await open().add(slate, state: .active).id
+        try await open().changeState(of: id, to: state)
+        #expect(try await open().subscriptions()[id]?.state == state)
+    }
+
+    @Test func chargesAreStillThereAndCountedOnce() async throws {
+        let id = try await open().add(slate).id
+        let first = try #require(try await open(on: "2027-04-20").charges().of(id).last)
+        try await open(on: "2027-04-20").confirmCharge(first.id)
+
+        let charges = try await open(on: "2027-04-20").charges().of(id)
+
+        #expect(charges.map(\.day.description) == ["2027-04-12", "2027-03-01"])
+        #expect(charges.map(\.status) == [.expected, .confirmed])
+        #expect(charges.allSatisfy { $0.amount == slate.price && $0.itemID == id })
+        #expect(try await open(on: "2027-04-20").subscriptions()[id]?.details.renewal.next.description == "2027-05-24")
+    }
+
+    @Test func confirmingAChargeThatIsGoneIsAnError() async throws {
+        await #expect(throws: ChargeError.notFound) { try await open().confirmCharge("gone") }
     }
 
     @Test func aScannedEmailIsNotReadAgain() async throws {

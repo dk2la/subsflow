@@ -16,12 +16,15 @@ struct SubscriptionRow: View {
                 .textStyle(.small, .medium)
                 .foregroundStyle(ThemeColor.sidebarForeground)
             Spacer(minLength: 0)
-            Text(details.renewal.next.shortText(today: today))
-                .textStyle(.extraSmall)
-                .monospacedDigit()
-                .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
-                .fixedSize()
+            if let date {
+                Text(date)
+                    .textStyle(.extraSmall)
+                    .monospacedDigit()
+                    .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
+                    .fixedSize()
+            }
         } bottom: {
+            StateLabel(state: subscription.state)
             Text(details.renewal.interval.text)
                 .textStyle(.extraSmall)
                 .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
@@ -31,6 +34,16 @@ struct SubscriptionRow: View {
                 .monospacedDigit()
                 .foregroundStyle(ThemeColor.sidebarForeground)
                 .fixedSize()
+        }
+    }
+
+    private var date: String? {
+        let day = subscription.details.renewal.next.shortText(today: today)
+        return switch subscription.state {
+        case .trial: "ends \(day)"
+        case .active: day
+        case .cancelled: "until \(day)"
+        case .ended: nil
         }
     }
 }

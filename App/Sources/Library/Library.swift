@@ -6,32 +6,46 @@ import SubsflowCore
 @Observable
 final class Library {
     private(set) var subscriptions = SubscriptionList()
+    private(set) var charges = ChargeHistory()
+    /// The day the rest was loaded for.
+    private(set) var today: CalendarDay
     /// Why the data couldn't be loaded.
     private(set) var problem: String?
     private let core: Subsflow
 
-    init(core: Subsflow) { self.core = core }
+    init(core: Subsflow) {
+        self.core = core
+        today = core.today
+    }
 
-    var today: CalendarDay { core.today }
-
-    /// Asks the core again. Needed after any change that doesn't go through this class.
+    /// Asks the core again. Needed after any change that doesn't go through this class, and on a new day.
     func reload() async {
         do {
-            subscriptions = try await core.subscriptions()
-            problem = nil
+            let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
+            (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
         } catch {
             problem = error.localizedDescription
         }
     }
 
-    func add(_ details: SubscriptionDetails) async throws -> Subscription.ID {
-        let id = try await core.add(details).id
+    func add(_ details: SubscriptionDetails, state: SubscriptionState) async throws -> Subscription.ID {
+        let id = try await core.add(details, state: state).id
         await reload()
         return id
     }
 
     func edit(_ id: Subscription.ID, _ details: SubscriptionDetails) async throws {
         try await core.edit(id, details)
+        await reload()
+    }
+
+    func changeState(of id: Subscription.ID, to state: SubscriptionState) async throws {
+        try await core.changeState(of: id, to: state)
+        await reload()
+    }
+
+    func confirmCharge(_ id: Charge.ID) async throws {
+        try await core.confirmCharge(id)
         await reload()
     }
 }

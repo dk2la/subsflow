@@ -4,23 +4,50 @@ extension Subsflow {
     /// The day it is for the owner now.
     public var today: CalendarDay { CalendarDay(now(), in: timeZone()) }
 
-    /// Every tracked Subscription, ready to be sorted, filtered and searched.
+    /// Every tracked Subscription as it stands today, ready to be sorted, filtered and searched.
     public func subscriptions() async throws -> SubscriptionList {
-        SubscriptionList(try await storage.subscriptions())
+        try await catchUp()
+        return SubscriptionList(try await storage.subscriptions())
     }
 
     /// Starts tracking a Subscription the owner entered by hand.
     @discardableResult
-    public func add(_ details: SubscriptionDetails) async throws -> Subscription {
-        let subscription = Subscription(details: try details.checked())
+    public func add(_ details: SubscriptionDetails, state: SubscriptionState = .active) async throws -> Subscription {
+        let subscription = Subscription(details: try details.checked(today: today), state: state)
         try await storage.save(subscription)
         return subscription
     }
 
     /// Replaces the details of a tracked Subscription.
     public func edit(_ id: Subscription.ID, _ details: SubscriptionDetails) async throws {
-        let details = try details.checked()
-        let found = try await storage.updateSubscription(id) { $0.details = details }
+        try await update(id) { subscription, today in
+            subscription.details = try details.checked(today: today, replacing: subscription.details)
+        }
+    }
+}
+
+extension Subsflow {
+    /// Accounts for the renewal dates that passed since the core was last used.
+    func catchUp() async throws {
+        let today = today
+        for subscription in try await storage.subscriptions() {
+            var current = subscription
+            _ = current.catchUp(to: today)
+            guard current != subscription else { continue }
+            _ = try await storage.updateSubscription(subscription.id) { $0.catchUp(to: today) }
+        }
+    }
+
+    /// Changes a Subscription as it stands today, which `change` is also given.
+    func update(
+        _ id: Subscription.ID, _ change: @Sendable (inout Subscription, CalendarDay) throws -> Void
+    ) async throws {
+        let today = today
+        let found = try await storage.updateSubscription(id) {
+            let charges = $0.catchUp(to: today)
+            try change(&$0, today)
+            return charges
+        }
         guard found else { throw SubscriptionError.notFound }
     }
 }
