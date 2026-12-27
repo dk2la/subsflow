@@ -3,16 +3,21 @@ import Foundation
 /// The core of the app: all behaviour, behind one interface.
 public struct Subsflow: Sendable {
     private let reader: any ReceiptReader
-    private let storage: any Storage
-    private let now: @Sendable () -> Date
+    let storage: any Storage
+    let now: @Sendable () -> Date
+    let timeZone: @Sendable () -> TimeZone
 
-    /// - Parameter now: the clock.
+    /// - Parameters:
+    ///   - now: the clock.
+    ///   - timeZone: where the owner is, which decides what day it is.
     public init(
-        reader: any ReceiptReader, storage: any Storage, now: @escaping @Sendable () -> Date = { Date() }
+        reader: any ReceiptReader, storage: any Storage, now: @escaping @Sendable () -> Date = { Date() },
+        timeZone: @escaping @Sendable () -> TimeZone = { .current }
     ) {
         self.reader = reader
         self.storage = storage
         self.now = now
+        self.timeZone = timeZone
     }
 
     /// Searches a Mailbox for Receipts and records what they show. Only emails that look like Receipts reach

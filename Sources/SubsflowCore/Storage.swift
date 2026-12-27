@@ -1,7 +1,10 @@
 import Foundation
 
+/// Everything the core keeps. Each concern has its own protocol.
+public protocol Storage: ScannedEmailStorage, SubscriptionStorage {}
+
 /// Where the core keeps what it learned from emails.
-public protocol Storage: Sendable {
+public protocol ScannedEmailStorage: Sendable {
     func scannedEmails() async throws -> [ScannedEmail]
 
     /// Saves one email's result, replacing any earlier one for the same Mailbox and message id.
@@ -20,22 +23,4 @@ public struct ScannedEmail: Hashable, Sendable, Codable {
     public var mailbox: String
     public var emailID: GmailMessageID
     public var outcome: Outcome
-}
-
-/// Storage that lasts as long as the process, for the Mac tool, tests and previews.
-public actor InMemoryStorage: Storage {
-    private struct Key: Hashable {
-        var mailbox: String
-        var emailID: GmailMessageID
-    }
-
-    private var emails: [Key: ScannedEmail] = [:]
-
-    public init() {}
-
-    public func scannedEmails() -> [ScannedEmail] { Array(emails.values) }
-
-    public func save(_ email: ScannedEmail) {
-        emails[Key(mailbox: email.mailbox, emailID: email.emailID)] = email
-    }
 }
