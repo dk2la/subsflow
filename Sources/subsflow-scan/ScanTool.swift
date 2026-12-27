@@ -20,13 +20,30 @@ struct ScanTool {
     }
 
     private static func scan(_ options: Options) async throws {
-        let reader = OnDeviceReceiptReader()
+        let comparing = try options.comparedModel.map { model in
+            let key = OpenRouterKey(try ask("OpenRouter API key (not shown): ", isSecret: true))
+            return ComparingReader(
+                ("On-device", OnDeviceReceiptReader()), ("OpenRouter", OpenRouterReceiptReader(key: key, model: model)))
+        }
+        let reader: any ReceiptReader = comparing ?? OnDeviceReceiptReader()
         // Checked first so that nobody types a password for nothing.
         try await reader.checkReady()
+        for warning in await comparing?.comparison.warnings ?? [] {
+            FileHandle.standardError.write(Data("\(Output.clean(warning))\n".utf8))
+        }
 
         let address = try options.address ?? ask("Gmail address: ", isSecret: false)
-        let password = AppPassword(try ask("App password (not shown): ", isSecret: true))
-        let mailbox = IMAPMailbox(address: address, password: password)
+        let mailbox: any Mailbox
+        var close: () async -> Void = {}
+        if options.usesComposio {
+            let key = ComposioKey(try ask("Composio API key (not shown): ", isSecret: true))
+            mailbox = try await connectThroughComposio(address: address, key: key)
+        } else {
+            let password = AppPassword(try ask("App password (not shown): ", isSecret: true))
+            let gmail = IMAPMailbox(address: address, password: password)
+            mailbox = gmail
+            close = { await gmail.close() }
+        }
         let core = Subsflow(reader: reader, storage: InMemoryStorage())
 
         let result: Result<ScanReport, any Error>
@@ -35,10 +52,15 @@ struct ScanTool {
         } catch {
             result = .failure(error)
         }
-        await mailbox.close()
+        await close()
         clearProgress()
 
         // If the Scan stopped half-way, what it had read by then is still worth showing.
+        if let comparing {
+            print(await comparing.comparison.text(mailbox: mailbox.address, rejected: try? result.get().rejected))
+            print(Output.summary(try result.get()))
+            return
+        }
         print(Output.text(findings: try await core.findings(), unreadable: try await core.unreadableReceipts()))
         print(Output.summary(try result.get()))
     }
@@ -54,7 +76,7 @@ struct ScanTool {
         defer { memset_s(&buffer, buffer.count, 0, buffer.count) }
         let flags = RPP_REQUIRE_TTY | (isSecret ? RPP_ECHO_OFF : RPP_ECHO_ON)
         guard readpassphrase(question, &buffer, buffer.count, flags) != nil else {
-            throw UsageError(errorDescription: "Run this in a terminal, so that it can ask for the app password.")
+            throw UsageError(errorDescription: "Run this in a terminal, so that it can ask for passwords and keys.")
         }
         let answer = String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)

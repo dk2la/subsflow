@@ -7,8 +7,6 @@ import SubsflowCore
 /// them as read. It connects when first used and reconnects after an error. Make one for each Scan and call
 /// `close()` when it is done.
 public actor IMAPMailbox: Mailbox {
-    /// Enough for the text of any Receipt. Attachments, which come after it, are cut off.
-    private static let maximumBytes = 1_000_000
     private static let batchSize = 200
 
     public nonisolated let address: String
@@ -64,7 +62,7 @@ public actor IMAPMailbox: Mailbox {
             var uid = uids[id]
             if uid == nil { uid = try await connection.search("X-GM-MSGID \(id.value)").first }
             guard let uid else { return nil }
-            let emails = try await connection.fetch([uid], "BODY.PEEK[]<0.\(Self.maximumBytes)>")
+            let emails = try await connection.fetch([uid], "BODY.PEEK[]<0.\(MIMEMessage.maximumBytes)>")
             return emails.lazy.compactMap { $0["BODY"]?.data }.first.map { MIMEMessage($0).readableText }
         }
     }
