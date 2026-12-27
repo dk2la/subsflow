@@ -18,6 +18,8 @@ enum Metrics {
     static let sidebarWidth: CGFloat = 256
     static let contentMaxWidth: CGFloat = 736
     static let dialogMaxWidth: CGFloat = 512
+    static let commandMenuMaxWidth: CGFloat = 576
+    static let commandMenuMaxHeight: CGFloat = 420
     static let menuMinWidth: CGFloat = 160
     /// Below this width T3 Code hides its sidebar. Here the app becomes one column.
     static let oneColumnBreakpoint: CGFloat = 768

@@ -5,9 +5,12 @@ import SwiftUI
 struct ShellView: View {
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selection: Subscription.ID?
+    @State private var workspace: Workspace
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
+    @State private var height: CGFloat = 0
+
+    init(library: Library) { _workspace = State(initialValue: Workspace(library: library)) }
 
     private var isOneColumn: Bool {
         #if os(iOS)
@@ -22,8 +25,20 @@ struct ShellView: View {
             if isOneColumn { oneColumn } else { twoColumns }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: isOneColumn ? .bottom : .trailing) { peek }
+        .background { HotkeyCatcher(workspace: workspace) }
+        // Beside the content and not around it, where it would hide the dialogs that a screen opens itself.
+        .background {
+            let dialog = workspace.dialog
+            Color.clear.themeDialog(isPresented: dialog != nil, placement: dialog?.placement ?? .center) {
+                if let dialog { dialog.content().id(dialog.id) }
+            }
+        }
         .menuHost()
         .dialogHost()
+        .environment(workspace)
+        .focusedSceneValue(workspace)
+        .onChange(of: isOneColumn, initial: true) { workspace.isOneColumn = isOneColumn }
         .task { await library.reload() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await library.reload() } } }
         .onReceive(
@@ -31,6 +46,7 @@ struct ShellView: View {
         ) { _ in Task { await library.reload() } }
         .environment(\.isCompactLayout, width < Metrics.compactBreakpoint)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
         #if os(macOS)
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 360, minHeight: 480)
@@ -40,7 +56,7 @@ struct ShellView: View {
 
     private var twoColumns: some View {
         HStack(spacing: 0) {
-            SubscriptionListView(selection: $selection)
+            SubscriptionListView()
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
@@ -58,27 +74,35 @@ struct ShellView: View {
 
     private var oneColumn: some View {
         ZStack {
-            SubscriptionListView(selection: $selection)
+            SubscriptionListView()
                 .accessibilityHidden(subscription != nil)
             if let subscription {
-                SubscriptionDetailView(subscription: subscription, back: { selection = nil })
+                SubscriptionDetailView(subscription: subscription, back: { workspace.closeDetail() })
                     .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
                     .transition(.move(edge: .trailing))
                     .simultaneousGesture(swipeBack)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: selection)
+        .animation(.easeOut(duration: 0.2), value: workspace.opened != nil)
     }
 
     /// Stands in for the system's back gesture, which needs a navigation bar this design doesn't have.
     private var swipeBack: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { drag in
-            if drag.startLocation.x < 24, drag.translation.width > 80 { selection = nil }
+            if drag.startLocation.x < 24, drag.translation.width > 80 { workspace.closeDetail() }
+        }
+    }
+
+    @ViewBuilder private var peek: some View {
+        if let peeked = workspace.peeked {
+            PeekPanel(subscription: peeked)
+                .frame(maxWidth: isOneColumn ? .infinity : 480, maxHeight: isOneColumn ? height * 0.6 : 560)
+                .padding(isOneColumn ? 8 : 16)
         }
     }
 
     private var subscription: Subscription? {
-        selection.flatMap { library.subscriptions[$0] }
+        workspace.opened.flatMap { library.subscriptions[$0] }
     }
 }
 

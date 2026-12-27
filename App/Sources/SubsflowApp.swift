@@ -7,10 +7,11 @@ struct SubsflowApp: App {
     var body: some Scene {
         WindowGroup {
             switch library {
-            case .success(let library): ShellView().environment(library)
+            case .success(let library): ShellView(library: library).environment(library)
             case .failure(let error): CannotOpenView(reason: error.localizedDescription)
             }
         }
+        .commands { ActionCommands() }
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 720)

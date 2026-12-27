@@ -7,6 +7,12 @@ enum IconName: String {
     case check
     case chevronDown = "chevron-down"
     case clapperboard
+    case eye
+    case filter = "list-filter"
+    case keyboard
+    case select = "square-check"
+    case state = "circle-dot"
+    case undo = "undo-2"
     case close = "x"
     case house
     case layers

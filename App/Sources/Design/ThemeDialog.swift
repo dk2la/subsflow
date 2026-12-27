@@ -83,10 +83,20 @@ private struct CloseButtonStyle: PrimitiveButtonStyle {
     }
 }
 
+enum DialogPlacement {
+    case center
+    /// Near the top, a little wider and with a fixed greatest height, as T3 Code places its command palette.
+    case top
+}
+
 extension View {
     /// Shows a dialog over the nearest `dialogHost()` while `isPresented` is true.
-    func themeDialog(isPresented: Bool, @ViewBuilder content: @escaping () -> some View) -> some View {
-        preference(key: OpenDialogKey.self, value: isPresented ? OpenDialog(content: { AnyView(content()) }) : nil)
+    func themeDialog(
+        isPresented: Bool, placement: DialogPlacement = .center, @ViewBuilder content: @escaping () -> some View
+    ) -> some View {
+        preference(
+            key: OpenDialogKey.self,
+            value: isPresented ? OpenDialog(placement: placement, content: { AnyView(content()) }) : nil)
     }
 
     /// Draws the dialogs opened inside this view on top of it. Apply it to a view that fills the window.
@@ -96,6 +106,7 @@ extension View {
 }
 
 private struct OpenDialog {
+    let placement: DialogPlacement
     let content: () -> AnyView
 }
 
@@ -126,6 +137,7 @@ private struct DialogHost: ViewModifier {
 
 private struct DialogOverlay: View {
     let dialog: OpenDialog?
+    @State private var height: CGFloat = 0
     @Environment(\.isCompactLayout) private var isCompact
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -137,21 +149,50 @@ private struct DialogOverlay: View {
                     .contentShape(Rectangle())
                     .accessibilityHidden(true)
                     .transition(.opacity)
-                dialog.content()
-                    .frame(maxWidth: isCompact ? .infinity : Metrics.dialogMaxWidth)
-                    .dialogSurface(cornerRadius: isCompact ? 0 : Radius.doubleExtraLarge)
-                    .padding(isCompact ? 0 : 16)
-                    #if os(macOS)
-                    // Keeps a dialog in a low window clear of the window buttons.
-                    .padding(.top, isCompact ? Metrics.topBarHeight : 0)
-                    #endif
+                placed(dialog)
                     .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(.isModal)
                     .transition(.opacity.combined(with: .scale(reduceMotion ? 1 : 0.98)))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isCompact ? .bottom : .center)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
         .menuHost()
         .animation(.easeOut(duration: 0.15), value: dialog != nil)
+    }
+
+    @ViewBuilder private func placed(_ dialog: OpenDialog) -> some View {
+        switch dialog.placement {
+        case .center:
+            dialog.content()
+                .frame(maxWidth: isCompact ? .infinity : Metrics.dialogMaxWidth)
+                .dialogSurface(cornerRadius: isCompact ? 0 : Radius.doubleExtraLarge)
+                .padding(isCompact ? 0 : 16)
+                #if os(macOS)
+                // Keeps a dialog in a low window clear of the window buttons.
+                .padding(.top, isCompact ? Metrics.topBarHeight : 0)
+                #endif
+        case .top:
+            dialog.content()
+                .frame(maxWidth: Metrics.commandMenuMaxWidth)
+                .dialogSurface(cornerRadius: Radius.doubleExtraLarge)
+                .frame(maxHeight: Metrics.commandMenuMaxHeight, alignment: .top)
+                .padding(.horizontal, 16)
+                .padding(.top, topInset)
+                .padding(.bottom, 16)
+                .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    /// The command palette's `padding-top`, which also keeps it clear of the window buttons.
+    private var topInset: CGFloat {
+        #if os(macOS)
+        let titleBar = Metrics.topBarHeight + 8
+        #else
+        let titleBar: CGFloat = 16
+        #endif
+        return isCompact
+            ? max(height * 0.04, titleBar)
+            : max(min(height * 0.25, height * 0.9 - Metrics.commandMenuMaxHeight), height * 0.1, titleBar)
     }
 }

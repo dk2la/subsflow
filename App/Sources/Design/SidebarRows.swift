@@ -3,6 +3,8 @@ import SwiftUI
 /// The background T3 Code gives every sidebar row: hover, pressed, and current.
 struct SidebarRowStyle: ButtonStyle {
     var isCurrent = false
+    /// Whether the keyboard is on this row.
+    var isFocused = false
     var cornerRadius = Radius.medium
 
     func makeBody(configuration: Configuration) -> some View {
@@ -25,6 +27,7 @@ struct SidebarRowStyle: ButtonStyle {
                         shape.fill(ThemeColor.rowHover)
                     }
                 }
+                .overlay { if style.isFocused { shape.strokeBorder(ThemeColor.primary.opacity(0.7)) } }
                 .contentShape(shape)
                 .onHover { isHovering = $0 }
         }
@@ -64,6 +67,7 @@ struct SidebarNavigationRow: View {
 /// The two-line row T3 Code uses for threads: 8 px padding and two 20 px lines, 4 px apart.
 struct SidebarCardRow<Top: View, Bottom: View>: View {
     let isCurrent: Bool
+    var isFocused = false
     let action: () -> Void
     @ViewBuilder let top: Top
     @ViewBuilder let bottom: Bottom
@@ -78,7 +82,7 @@ struct SidebarCardRow<Top: View, Bottom: View>: View {
             .padding(.horizontal, Metrics.rowInset)
             .padding(.vertical, Metrics.sidebarInset)
         }
-        .buttonStyle(SidebarRowStyle(isCurrent: isCurrent))
+        .buttonStyle(SidebarRowStyle(isCurrent: isCurrent, isFocused: isFocused))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
     }
@@ -88,6 +92,10 @@ struct SidebarCardRow<Top: View, Bottom: View>: View {
 struct SidebarSearchField: View {
     let prompt: String
     @Binding var text: String
+    /// The field takes the keyboard each time this changes.
+    var focusRequest = 0
+    /// Called on Enter, once the field has given the keyboard back.
+    var submit: () -> Void = {}
     @FocusState private var isFocused: Bool
     @State private var isHovering = false
 
@@ -103,7 +111,17 @@ struct SidebarSearchField: View {
             .textFieldStyle(.plain)
             .focused($isFocused)
             .textStyle(.small, .medium)
+            .onSubmit {
+                endTextEditing()
+                submit()
+            }
+            .onKeyPress(.escape) {
+                text = ""
+                endTextEditing()
+                return .handled
+            }
         }
+        .onChange(of: focusRequest) { isFocused = true }
         .foregroundStyle(isFocused ? ThemeColor.sidebarForeground : .sidebarMutedForeground)
         .padding(.horizontal, 8)
         .frame(minHeight: 32)
