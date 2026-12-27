@@ -255,6 +255,41 @@ import Testing
         }
     }
 
+    // MARK: Dismissing
+
+    @Test(arguments: [true, false])
+    func aReceiptDismissedOnOneDeviceStaysHiddenOnBoth(phoneIsLast: Bool) async throws {
+        // The Mac reads another name in the same email, and does so later.
+        let mac = FakeICloud.Device(in: folder, "renaming", reader: RenamingReader())
+        for device in [phone, mac] { try await device.open(on: "2026-12-26").scan(OneEmail(), .last(days: 30)) }
+
+        let core = try phone.open(on: "2026-12-26")
+        try await core.dismiss(try #require(try await core.findings().first))
+        if phoneIsLast { try iCloud.sync(mac, phone) } else { try iCloud.sync(phone, mac) }
+
+        for device in [phone, mac] {
+            let core = try device.open(on: "2026-12-26")
+            #expect(try await core.findings().isEmpty)
+            try await core.scan(OneEmail(), .last(days: 30))
+            #expect(try await core.findings().isEmpty)
+        }
+    }
+
+    @Test func undoingADismissalMadeElsewhereCountsOnBoth() async throws {
+        let first = try phone.open(on: "2026-12-26")
+        try await first.scan(OneEmail(), .last(days: 30))
+        let dismissal = try await first.dismiss(try #require(try await first.findings().first))
+        try iCloud.sync(phone, mac)
+        #expect(try await mac.open(on: "2026-12-26").findings().isEmpty)
+
+        try await mac.open(on: "2026-12-26").undo(dismissal)
+        try iCloud.sync(phone, mac)
+
+        for device in [phone, mac] {
+            #expect(try await device.open(on: "2026-12-26").findings().map(\.receipts.count) == [1])
+        }
+    }
+
     // MARK: While the app is open
 
     @Test(.timeLimit(.minutes(1))) func changesFromAnotherDeviceArriveWhileTheAppIsOpen() async throws {
@@ -279,4 +314,9 @@ import Testing
 private struct BlindReader: ReceiptReader {
     func checkReady() {}
     func read(_ email: Email) -> ReadingResult { .couldNotRead(reason: "Made-up reason.") }
+}
+
+private struct RenamingReader: ReceiptReader {
+    func checkReady() {}
+    func read(_ email: Email) -> ReadingResult { .items([ReceiptItem(service: "Streamly Plus", kind: .subscription)]) }
 }

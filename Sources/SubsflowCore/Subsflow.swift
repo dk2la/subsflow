@@ -89,10 +89,10 @@ public struct Subsflow: Sendable {
     }
 
     /// What the Receipts read so far point to, by service name. The same service in two Mailboxes is two
-    /// Findings, and so are a Subscription and a Usage-based Service from one company. Confirmed ones are left
-    /// out.
+    /// Findings, and so are a Subscription and a Usage-based Service from one company. Confirmed and
+    /// dismissed ones are left out.
     public func findings() async throws -> [Finding] {
-        let receipts = try await storage.scannedEmails().flatMap { email -> [Receipt] in
+        let receipts = try await undismissedEmails().flatMap { email -> [Receipt] in
             guard case .receipts(let receipts) = email.outcome else { return [] }
             return receipts
         }
@@ -104,9 +104,9 @@ public struct Subsflow: Sendable {
             .sorted { $0.id < $1.id }
     }
 
-    /// Emails that look like Receipts but couldn't be read, newest first.
+    /// Emails that look like Receipts but couldn't be read, newest first. Dismissed ones are left out.
     public func unreadableReceipts() async throws -> [UnreadableReceipt] {
-        try await storage.scannedEmails().compactMap { email -> UnreadableReceipt? in
+        try await undismissedEmails().compactMap { email -> UnreadableReceipt? in
             guard case .unreadable(let receipt) = email.outcome else { return nil }
             return receipt
         }.sorted { ($0.date, $0.emailID.value) > ($1.date, $1.emailID.value) }

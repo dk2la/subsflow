@@ -44,6 +44,7 @@ import Testing
                 "StoredScannedEmail": sync.union(["mailbox", "emailID", "outcome"]),
                 "StoredMailbox": sync.union(["address", "connection"]),
                 "StoredLastScan": sync.union(["address", "time"]),
+                "StoredDismissedReceipt": sync.union(["mailbox", "emailID", "finding"]),
             ])
     }
 
@@ -67,7 +68,7 @@ import Testing
     private func makeStoreFromBeforeSyncing(with id: UUID) throws {
         let current = NSManagedObjectModel.makeManagedObjectModel(for: SwiftDataStorage.models)!
         let model = current.copy() as! NSManagedObjectModel
-        model.entities.removeAll { ["StoredMailbox", "StoredLastScan"].contains($0.name) }
+        model.entities.removeAll { ["StoredMailbox", "StoredLastScan", "StoredDismissedReceipt"].contains($0.name) }
         for entity in model.entities {
             entity.properties.removeAll { ["writer", "removed", "sourceMailbox", "sourceFinding"].contains($0.name) }
         }
