@@ -12,4 +12,8 @@ public protocol SubscriptionStorage: Sendable {
     func updateSubscription(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) async throws -> Bool
+
+    /// Deletes a Subscription. If another device changed it at the same time, whatever the owner did last counts.
+    /// False if there is none with this id.
+    func deleteSubscription(_ id: Subscription.ID) async throws -> Bool
 }

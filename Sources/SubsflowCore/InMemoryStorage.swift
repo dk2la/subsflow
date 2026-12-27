@@ -33,6 +33,8 @@ public actor InMemoryStorage: Storage {
         return true
     }
 
+    public func deleteSubscription(_ id: Subscription.ID) -> Bool { tracked.removeValue(forKey: id) != nil }
+
     public func charges() -> [Charge] { Array(taken.values) }
 
     public func save(_ charge: Charge) { taken[charge.id] = charge }
