@@ -23,8 +23,14 @@ extension Subsflow {
 
 public enum ChargeError: Error, Equatable {
     case notFound
+    case invalid(Set<ChargeDetails.Problem>)
 }
 
 extension ChargeError: LocalizedError {
-    public var errorDescription: String? { "This Charge no longer exists." }
+    public var errorDescription: String? {
+        switch self {
+        case .notFound: "This Charge no longer exists."
+        case .invalid: "The amount or the date can't be right."
+        }
+    }
 }

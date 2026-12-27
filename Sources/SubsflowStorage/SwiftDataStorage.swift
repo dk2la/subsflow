@@ -14,10 +14,12 @@ public actor SwiftDataStorage: ModelActor, Storage {
     let writer: String
     private let url: URL
 
-    /// Every kind of record in the store.
-    public static let models: [any PersistentModel.Type] = [
-        StoredSubscription.self, StoredCharge.self, StoredScannedEmail.self,
+    private static let records: [any SyncedRecord.Type] = [
+        StoredSubscription.self, StoredUsageBasedService.self, StoredCharge.self, StoredScannedEmail.self,
     ]
+
+    /// Every kind of record in the store.
+    public static var models: [any PersistentModel.Type] { records.map { $0 } }
 
     /// Opens the store at a file URL, or creates it along with its folder.
     ///

@@ -10,6 +10,7 @@ public actor InMemoryStorage: Storage {
     private var emails: [Key: ScannedEmail] = [:]
     private var tracked: [Subscription.ID: Subscription] = [:]
     private var taken: [Charge.ID: Charge] = [:]
+    private var services: [UsageBasedService.ID: UsageBasedService] = [:]
 
     public init() {}
 
@@ -43,6 +44,19 @@ public actor InMemoryStorage: Storage {
         guard var charge = taken[id] else { return false }
         change(&charge)
         taken[id] = charge
+        return true
+    }
+
+    public func usageBasedServices() -> [UsageBasedService] { Array(services.values) }
+
+    public func save(_ service: UsageBasedService) { services[service.id] = service }
+
+    public func updateUsageBasedService(
+        _ id: UsageBasedService.ID, _ change: @Sendable (inout UsageBasedService) -> Void
+    ) -> Bool {
+        guard var service = services[id] else { return false }
+        change(&service)
+        services[id] = service
         return true
     }
 }

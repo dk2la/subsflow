@@ -38,6 +38,7 @@ import Testing
                     "id", "name", "amount", "currency", "intervalCount", "intervalUnit", "nextRenewal",
                     "renewalDayOfMonth", "category", "state",
                 ]),
+                "StoredUsageBasedService": sync.union(["id", "name", "category"]),
                 "StoredCharge": sync.union(["id", "itemID", "day", "amount", "currency", "status"]),
                 "StoredScannedEmail": sync.union(["mailbox", "emailID", "outcome"]),
             ])

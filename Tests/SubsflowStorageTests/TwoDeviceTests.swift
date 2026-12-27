@@ -87,6 +87,21 @@ import Testing
         #expect(try await mac.storage().deleteSubscription(id) == false)
     }
 
+    @Test(arguments: [true, false])
+    func ofTwoOfflineEditsOfAUsageBasedServiceTheLaterOneWins(phoneIsLast: Bool) async throws {
+        let id = try await phone.open(on: "2027-01-10").add(UsageBasedServiceDetails(name: "Cloudy", category: .work)).id
+        try iCloud.sync(phone, mac)
+
+        try await phone.open(on: "2027-01-11").edit(id, UsageBasedServiceDetails(name: "Earlier", category: .home))
+        try await mac.open(on: "2027-01-11").edit(id, UsageBasedServiceDetails(name: "Later", category: .work))
+        if phoneIsLast { try iCloud.sync(mac, phone) } else { try iCloud.sync(phone, mac) }
+
+        for device in [phone, mac] {
+            let services = try await device.open(on: "2027-01-11").usageBasedServices()
+            #expect(services.matching().map(\.details.name) == ["Later"])
+        }
+    }
+
     // MARK: Charges
 
     @Test func bothDevicesAddingTheSameExpectedChargeGivesOne() async throws {

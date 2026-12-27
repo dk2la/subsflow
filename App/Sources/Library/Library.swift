@@ -6,6 +6,7 @@ import SubsflowCore
 @Observable
 final class Library {
     private(set) var subscriptions = SubscriptionList()
+    private(set) var usageBasedServices = UsageBasedServiceList()
     private(set) var charges = ChargeHistory()
     /// The day the rest was loaded for.
     private(set) var today: CalendarDay
@@ -13,7 +14,7 @@ final class Library {
     private(set) var problem: String?
     /// Whether changes reach the owner's other devices.
     var syncStatus = SyncStatus.off(.notSetUp)
-    private var core: Subsflow
+    private(set) var core: Subsflow
 
     init(core: Subsflow) {
         self.core = core
@@ -30,7 +31,9 @@ final class Library {
     func reload() async {
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
+            let services = try await core.usageBasedServices()
             (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
+            usageBasedServices = services
         } catch {
             problem = error.localizedDescription
         }

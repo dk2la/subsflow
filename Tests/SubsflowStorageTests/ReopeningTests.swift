@@ -80,6 +80,24 @@ import Testing
         #expect(try await open(on: "2027-04-20").subscriptions()[id]?.details.renewal.next.description == "2027-05-24")
     }
 
+    @Test func aUsageBasedServiceAndItsChargesAreStillThere() async throws {
+        let cloud = UsageBasedServiceDetails(name: "Nimbus Cloud", category: .aiTools)
+        let first = try await open().add(cloud)
+        let second = try await open().add(cloud)
+        let edited = UsageBasedServiceDetails(name: "Nimbus", category: .work)
+        try await open().edit(first.id, edited)
+        let charge = try await open().addCharge(
+            ChargeDetails(amount: Money(Decimal(string: "0.375")!, "KWD"), day: CalendarDay("2026-12-01")!),
+            to: first.id)
+
+        let services = try await open().usageBasedServices()
+        #expect(services.count(in: nil) == 2)
+        #expect(services[first.id]?.details == edited)
+        #expect(services[second.id] == second)
+        #expect(try await open().charges().of(first.id) == [charge])
+        #expect(try await open().subscriptions().count(in: nil) == 0)
+    }
+
     @Test func confirmingAChargeThatIsGoneIsAnError() async throws {
         await #expect(throws: ChargeError.notFound) { try await open().confirmCharge("gone") }
     }
