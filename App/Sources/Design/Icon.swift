@@ -1,0 +1,35 @@
+import SwiftUI
+
+/// The Lucide icons T3 Code uses. Raw values are Lucide's own names.
+enum IconName: String {
+    case back = "chevron-left"
+    case briefcase
+    case check
+    case chevronDown = "chevron-down"
+    case clapperboard
+    case close = "x"
+    case house
+    case layers
+    case more = "ellipsis"
+    case pencil
+    case search
+    case sparkles
+}
+
+/// A decorative icon. Controls that show only an icon need their own accessibility label.
+struct Icon: View {
+    let name: IconName
+    var size: CGFloat = 16
+
+    init(_ name: IconName, size: CGFloat = 16) {
+        self.name = name
+        self.size = size
+    }
+
+    var body: some View {
+        Image("Icons/\(name.rawValue)")
+            .resizable()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
