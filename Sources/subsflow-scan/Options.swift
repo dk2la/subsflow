@@ -5,25 +5,31 @@ struct UsageError: LocalizedError {
     var errorDescription: String?
 }
 
-/// The command line. There is deliberately no option for the password: arguments end up in the shell history
+/// The command line. There is deliberately no option for a password or key: arguments end up in the shell history
 /// and are visible to other processes.
 struct Options {
     static let usage = """
         Finds Subscriptions and Usage-based Services in the Receipts of a Gmail Mailbox. Only reads email.
 
         Usage: subsflow-scan [--address <gmail address>] [--days <number> | --from <date> [--to <date>]]
+                             [--compare <OpenRouter model>]
 
           --address   The Gmail address. Asked for if left out.
           --days      Scan the last so many days. The default is 30.
           --from      Scan from this day, as YYYY-MM-DD.
           --to        Up to and including this day. The default is today.
+          --compare   Read every Receipt both on-device and with this OpenRouter model, written as
+                      author/model, and show the results together. Emails that look like Receipts are sent to
+                      OpenRouter, and its usage is charged to your key.
 
-        The app password is asked for and not shown or saved. Create one at
-        https://myaccount.google.com/apppasswords
+        The app password, and the OpenRouter API key for --compare, are asked for and not shown or saved.
+        Create them at https://myaccount.google.com/apppasswords and https://openrouter.ai/keys
         """
 
     var address: String?
     var range = ScanRange.last(days: 30)
+    /// The OpenRouter model to compare with, if any.
+    var comparedModel: String?
     var wantsHelp = false
 
     init(_ arguments: [String]) throws {
@@ -34,7 +40,7 @@ struct Options {
                 wantsHelp = true
                 return
             }
-            guard ["--address", "--days", "--from", "--to"].contains(name) else {
+            guard ["--address", "--days", "--from", "--to", "--compare"].contains(name) else {
                 // The argument isn't repeated, in case it is a password.
                 throw UsageError(errorDescription: "Unknown argument. See --help.")
             }
@@ -43,6 +49,7 @@ struct Options {
             }
         }
         address = values["--address"]
+        comparedModel = values["--compare"]
         range = try Self.range(days: values["--days"], from: values["--from"], to: values["--to"])
     }
 
