@@ -10,6 +10,7 @@ public actor InMemoryStorage: Storage {
     private var emails: [Key: ScannedEmail] = [:]
     private var tracked: [Subscription.ID: Subscription] = [:]
     private var taken: [Charge.ID: Charge] = [:]
+    private var connected: [ConnectedMailbox.ID: ConnectedMailbox] = [:]
 
     public init() {}
 
@@ -43,4 +44,19 @@ public actor InMemoryStorage: Storage {
         taken[id] = charge
         return true
     }
+
+    public func mailboxes() -> [ConnectedMailbox] { Array(connected.values) }
+
+    public func save(_ mailbox: ConnectedMailbox) { connected[mailbox.id] = mailbox }
+
+    public func updateMailbox(
+        _ address: ConnectedMailbox.ID, _ change: @Sendable (inout ConnectedMailbox) -> Void
+    ) -> Bool {
+        guard var mailbox = connected[address] else { return false }
+        change(&mailbox)
+        connected[address] = mailbox
+        return true
+    }
+
+    public func removeMailbox(_ address: ConnectedMailbox.ID) { connected[address] = nil }
 }

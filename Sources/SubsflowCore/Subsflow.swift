@@ -2,20 +2,27 @@ import Foundation
 
 /// The core of the app: all behaviour, behind one interface.
 public struct Subsflow: Sendable {
-    private let reader: any ReceiptReader
+    let reader: any ReceiptReader
     let storage: any Storage
+    let connector: any MailboxConnector
+    let secrets: any SecretStorage
     let now: @Sendable () -> Date
     let timeZone: @Sendable () -> TimeZone
 
     /// - Parameters:
+    ///   - connector: opens the Mailboxes the owner connects.
+    ///   - secrets: keeps their passwords and keys.
     ///   - now: the clock.
     ///   - timeZone: where the owner is, which decides what day it is.
     public init(
-        reader: any ReceiptReader, storage: any Storage, now: @escaping @Sendable () -> Date = { Date() },
+        reader: any ReceiptReader, storage: any Storage, connector: any MailboxConnector = NoConnector(),
+        secrets: any SecretStorage = InMemorySecrets(), now: @escaping @Sendable () -> Date = { Date() },
         timeZone: @escaping @Sendable () -> TimeZone = { .current }
     ) {
         self.reader = reader
         self.storage = storage
+        self.connector = connector
+        self.secrets = secrets
         self.now = now
         self.timeZone = timeZone
     }
@@ -30,7 +37,7 @@ public struct Subsflow: Sendable {
         _ mailbox: any Mailbox, _ range: ScanRange, onProgress: @Sendable (ScanProgress) -> Void = { _ in }
     ) async throws -> ScanReport {
         try await reader.checkReady()
-        let address = mailbox.address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let address = GmailAddress.trimmed(mailbox.address)
         let interval = range.interval(now: now())
 
         var seen = Set<GmailMessageID>()
