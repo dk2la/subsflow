@@ -33,7 +33,7 @@ final class OwnerData {
         let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "Subsflow")
         let url = folder.appending(path: "Subsflow.store")
         guard let sync = ICloudSync.ofThisBuild else {
-            library = Result { Library(core: try core(at: url), reminders: reminders) }
+            library = Result { Library(core: try core(at: url), reminders: reminders, widget: WidgetUpdater()) }
             return
         }
         await open(url, syncingWith: sync)
@@ -46,7 +46,8 @@ final class OwnerData {
         var isSyncing = await sync.account().allowsSyncing
         let library: Library
         do {
-            library = Library(core: try core(at: url, sync: isSyncing ? sync : nil), reminders: reminders)
+            library = Library(
+                core: try core(at: url, sync: isSyncing ? sync : nil), reminders: reminders, widget: WidgetUpdater())
         } catch {
             self.library = .failure(error)
             return

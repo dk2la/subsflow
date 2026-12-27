@@ -14,13 +14,16 @@ final class Library {
     private(set) var problem: String?
     /// This device's reminders, which follow every change made here.
     let reminders: Reminders
+    /// Nil if this build has no widget to update, or the data isn't the owner's.
+    private let widget: WidgetUpdater?
     /// Whether changes reach the owner's other devices.
     var syncStatus = SyncStatus.off(.notSetUp)
     private(set) var core: Subsflow
 
-    init(core: Subsflow, reminders: Reminders) {
+    init(core: Subsflow, reminders: Reminders, widget: WidgetUpdater? = nil) {
         self.core = core
         self.reminders = reminders
+        self.widget = widget
         today = core.today
     }
 
@@ -37,6 +40,7 @@ final class Library {
             let services = try await core.usageBasedServices()
             (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
             usageBasedServices = services
+            widget?.update(with: subscriptions, today: today)
         } catch {
             problem = error.localizedDescription
         }
