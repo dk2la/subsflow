@@ -4,11 +4,7 @@ import SwiftUI
 /// The settings for what reads Receipts, with everything about OpenRouter.
 struct ReadingSettingsGroup: View {
     @Environment(Library.self) private var library
-    @State private var dialog: OpenDialog?
-
-    private enum OpenDialog {
-        case key, model, removeKey
-    }
+    @Environment(Workspace.self) private var workspace
 
     private var openRouter: OpenRouterAccess { library.openRouter }
 
@@ -31,8 +27,8 @@ struct ReadingSettingsGroup: View {
                 ) {
                     if openRouter.hasKey {
                         ThemeMenu(entries: [
-                            .item("Replace…") { dialog = .key }, .separator,
-                            .item("Remove…", isDestructive: true) { dialog = .removeKey },
+                            .item("Replace…") { workspace.enterOpenRouterKey() }, .separator,
+                            .item("Remove…", isDestructive: true) { workspace.removeOpenRouterKey() },
                         ]) {
                             Text("Added")
                             Icon(.chevronDown).foregroundStyle(ThemeColor.mutedForeground)
@@ -40,13 +36,13 @@ struct ReadingSettingsGroup: View {
                         .buttonStyle(.theme(.outline, size: .small))
                         .accessibilityLabel("OpenRouter key, added")
                     } else {
-                        Button("Add…") { dialog = .key }
+                        Button("Add…") { workspace.enterOpenRouterKey() }
                             .buttonStyle(.theme(.outline, size: .small))
                             .accessibilityLabel("Add an OpenRouter key")
                     }
                 }
                 SettingRow(title: "OpenRouter model", detail: modelDetail) {
-                    Button(openRouter.settings.model == nil ? "Choose…" : "Change…") { dialog = .model }
+                    Button(openRouter.settings.model == nil ? "Choose…" : "Change…") { workspace.chooseOpenRouterModel() }
                         .buttonStyle(.theme(.outline, size: .small))
                         .accessibilityLabel("Choose an OpenRouter model")
                         .disabled(!openRouter.hasKey)
@@ -67,24 +63,6 @@ struct ReadingSettingsGroup: View {
                 text: "OpenRouter gets only emails that look like Receipts, through providers that don't store them. "
                     + "The key works on all your devices. The other choices are for this \(deviceName) only.")
         }
-        .themeDialog(isPresented: dialog != nil) {
-            switch dialog {
-            case .key:
-                OpenRouterKeyDialog(
-                    save: { key in
-                        try await openRouter.save(key)
-                        // Neither is of use without the other.
-                        dialog = openRouter.settings.model == nil ? .model : nil
-                    }, close: { dialog = nil })
-            case .model:
-                OpenRouterModelDialog(
-                    current: openRouter.settings.model, load: openRouter.models,
-                    choose: { model in Task { await openRouter.choose(model) } }, close: { dialog = nil })
-            case .removeKey:
-                RemoveKeyDialog(remove: openRouter.removeKey, close: { dialog = nil })
-            case nil: EmptyView()
-            }
-        }
     }
 
     private var readerDetail: String {
@@ -100,7 +78,7 @@ struct ReadingSettingsGroup: View {
 }
 
 extension ReaderChoice {
-    fileprivate var name: String {
+    var name: String {
         switch self {
         case .onDevice: "On-device"
         case .openRouter: "OpenRouter"

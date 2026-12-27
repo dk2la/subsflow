@@ -9,6 +9,15 @@ extension AppAction {
             isAvailable: { !$0.idleMailboxes.isEmpty }
         ) { $0.scanNow() },
         AppAction(
+            title: "Scan a time range…", group: .receipts, icon: .mail,
+            isAvailable: { !$0.idleMailboxes.isEmpty }
+        ) { workspace in
+            workspace.chooseMailbox("Scan a time range of…", among: workspace.idleMailboxes) {
+                workspace.go(to: .screen(.mailboxes))
+                workspace.askScanRange(of: [$0.id])
+            }
+        },
+        AppAction(
             title: "Stop Scanning", group: .receipts, icon: .close,
             isAvailable: { !$0.library.scans.activity.isEmpty }
         ) { workspace in

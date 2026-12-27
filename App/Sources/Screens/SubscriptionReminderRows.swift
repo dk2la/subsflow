@@ -46,18 +46,35 @@ struct SubscriptionReminderRows: View {
         return next.map { "Next on \($0.day.shortText(today: library.today))." } ?? "No reminder is coming up."
     }
 
-    private var value: String { subscription.reminderDays.map(Self.text) ?? "Off" }
+    private var value: String { subscription.reminderDays.map(ReminderOption.text) ?? "Off" }
 
     private var entries: [MenuEntry] {
-        let standard = subscription.standardReminderDays
-        let chosen = subscription.reminderDays
+        var entries = subscription.reminderOptions.map { option in
+            MenuEntry.choice(option.title, isSelected: option.isSelected) { choose(option.timing) }
+        }
+        entries.insert(.separator, at: entries.count - 1)
+        return entries
+    }
+}
+
+/// One of the times a reminder can be set to.
+struct ReminderOption {
+    let title: String
+    let timing: ReminderTiming
+    let isSelected: Bool
+
+    static func text(_ days: Int) -> String { days == 1 ? "1 day before" : "\(days) days before" }
+}
+
+extension Subscription {
+    /// The times to choose from, with no reminder last.
+    var reminderOptions: [ReminderOption] {
+        let (standard, chosen) = (standardReminderDays, reminderDays)
         let offered = Set([1, 2, 3, 5, 7, 14, 30] + [chosen].compactMap(\.self)).sorted()
         return offered.map { days in
-            .choice(Self.text(days) + (days == standard ? " (default)" : ""), isSelected: days == chosen) {
-                choose(days == standard ? .standard : .daysBefore(days))
-            }
-        } + [.separator, .choice("Off", isSelected: chosen == nil) { choose(.off) }]
+            ReminderOption(
+                title: ReminderOption.text(days) + (days == standard ? " (default)" : ""),
+                timing: days == standard ? .standard : .daysBefore(days), isSelected: days == chosen)
+        } + [ReminderOption(title: "Off", timing: .off, isSelected: chosen == nil)]
     }
-
-    private static func text(_ days: Int) -> String { days == 1 ? "1 day before" : "\(days) days before" }
 }

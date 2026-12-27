@@ -120,6 +120,12 @@ final class Library {
         await reload()
     }
 
+    /// Turns this device's reminders on or off.
+    func turnReminders(on isOn: Bool) async {
+        await reminders.turn(on: isOn)
+        await reload()
+    }
+
     func confirmCharge(_ id: Charge.ID) async throws {
         try await core.confirmCharge(id)
         await reload()

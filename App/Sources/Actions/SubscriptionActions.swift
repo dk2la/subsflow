@@ -35,6 +35,14 @@ extension AppAction {
             isAvailable: { !$0.targets.isEmpty }
         ) { $0.chooseState() },
         AppAction(
+            title: "Change reminder…", group: .subscription, icon: .state,
+            isAvailable: { $0.targets.count == 1 && $0.targets[0].reminderEvent != nil }
+        ) { $0.chooseReminder() },
+        AppAction(
+            title: "Confirm a Charge…", group: .subscription, icon: .check,
+            isAvailable: { !$0.targetExpectedCharges.isEmpty }
+        ) { $0.chooseChargeToConfirm() },
+        AppAction(
             title: "Open cancellation page", group: .subscription, icon: .externalLink,
             isAvailable: { $0.targetCancellationPage != nil }
         ) { workspace in
@@ -54,6 +62,33 @@ extension AppAction {
 extension Workspace {
     fileprivate var targetCancellationPage: URL? {
         targets.count == 1 ? targets.first?.details.cancellationPage?.url : nil
+    }
+
+    /// The Charges of one item that were never confirmed, newest first.
+    fileprivate var targetExpectedCharges: [Charge] {
+        guard targets.count == 1 else { return [] }
+        return library.charges.of(targets[0].id).filter { $0.status == .expected }
+    }
+
+    fileprivate func chooseChargeToConfirm() {
+        choose(
+            "Confirm a Charge of \(targetName ?? "")…",
+            targetExpectedCharges.map { charge in
+                CommandItem(title: "\(charge.day.text) · \(charge.amount.text)") { [self] in
+                    attempt { try await self.library.confirmCharge(charge.id) }
+                }
+            })
+    }
+
+    fileprivate func chooseReminder() {
+        guard let target = targets.first else { return }
+        choose(
+            "Remind me of \(target.details.name)…",
+            target.reminderOptions.map { option in
+                CommandItem(title: option.title, isSelected: option.isSelected) { [self] in
+                    attempt { try await self.library.setReminder(of: target.id, to: option.timing) }
+                }
+            })
     }
 
     func addSubscription() {

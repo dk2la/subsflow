@@ -6,12 +6,6 @@ struct MailboxesView: View {
     let back: (() -> Void)?
     @Environment(Library.self) private var library
     @Environment(Workspace.self) private var workspace
-    @State private var dialog: OpenDialog?
-
-    private enum OpenDialog {
-        case scan(ConnectedMailbox.ID)
-        case disconnect(ConnectedMailbox)
-    }
 
     private var scans: Scans { library.scans }
 
@@ -54,30 +48,19 @@ struct MailboxesView: View {
             }
             NoteText(text: "Subsflow only reads email. It never changes or deletes any, and doesn't keep its text.")
         }
-        .themeDialog(isPresented: dialog != nil) {
-            switch dialog {
-            case .scan(let address):
-                ScanRangeDialog(
-                    address: address, scan: { scans.start(address, $0) }, close: { dialog = nil })
-            case .disconnect(let mailbox):
-                DisconnectDialog(
-                    mailbox: mailbox, disconnect: { try await scans.disconnect(mailbox.id) }, close: { dialog = nil })
-            case nil: EmptyView()
-            }
-        }
     }
 
     private func scan(_ mailbox: ConnectedMailbox) {
-        if mailbox.lastScan == nil { dialog = .scan(mailbox.id) } else { scans.start(mailbox.id) }
+        if mailbox.lastScan == nil { workspace.askScanRange(of: [mailbox.id]) } else { scans.start(mailbox.id) }
     }
 
     private func menu(for mailbox: ConnectedMailbox) -> [MenuEntry] {
         [
-            .item("Scan a time range…") { dialog = .scan(mailbox.id) },
+            .item("Scan a time range…") { workspace.askScanRange(of: [mailbox.id]) },
             .item(mailbox.kind.renewal) { workspace.connect(mailbox, through: mailbox.kind) },
             .item(mailbox.kind.other.switching) { workspace.connect(mailbox, through: mailbox.kind.other) },
             .separator,
-            .item("Disconnect…", isDestructive: true) { dialog = .disconnect(mailbox) },
+            .item("Disconnect…", isDestructive: true) { workspace.disconnect(mailbox) },
         ]
     }
 }
