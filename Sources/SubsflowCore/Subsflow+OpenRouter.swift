@@ -94,7 +94,7 @@ extension Subsflow {
 
         // The owner may have dismissed it or filled it in during the download, and again while it is read.
         _ = try await waitingReceipt(id, in: mailbox)
-        let read = ScannedEmail(try await reader.read(email.email), of: header, in: mailbox)
+        let read = ScannedEmail(try await reader.read(email.email), of: header, in: mailbox, timeZone: timeZone())
         _ = try await waitingReceipt(id, in: mailbox)
         try await storage.save(read)
         return read.outcome

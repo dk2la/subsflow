@@ -82,8 +82,11 @@ struct TrackedSubscriptions {
         var past = PastCharges(until: mergeDay)
         for member in reconciled {
             past.add(
-                member, countingBoth: merged.countsBoth, givesRenewal: merged.kept.nextRenewal == member.subscription.id,
-                givesPrice: merged.kept.price == member.subscription.id)
+                member, countingBoth: merged.countsBoth,
+                giving: PastCharges.Kept(
+                    renewal: merged.kept.nextRenewal == member.subscription.id,
+                    interval: merged.kept.interval == member.subscription.id,
+                    price: merged.kept.price == member.subscription.id))
         }
 
         func member(_ id: Subscription.ID?) -> Subscription? {

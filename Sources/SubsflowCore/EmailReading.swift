@@ -75,14 +75,15 @@ struct EmailReading {
 
 extension ScannedEmail {
     /// What remains of an email after reading it.
-    init(_ result: ReadingResult, of header: EmailHeader, in mailbox: String) {
+    /// - Parameter timeZone: where the owner is.
+    init(_ result: ReadingResult, of header: EmailHeader, in mailbox: String, timeZone: TimeZone) {
         let outcome: Outcome =
             switch result {
             case .items(let items):
                 .receipts(
                     items.filter { $0.kind != .oneTime }.map {
                         Receipt(mailbox: mailbox, emailID: header.id, date: $0.date ?? header.date, item: $0,
-                            received: header.date)
+                            received: header.date, receivedDay: CalendarDay(header.date, in: timeZone))
                     })
             case .couldNotRead(let reason), .readerFailed(let reason):
                 .unreadable(

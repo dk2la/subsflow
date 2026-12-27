@@ -512,9 +512,12 @@ struct FakeMail {
     var core: Subsflow { clock.core(storage) }
 
     /// Each item arrives in an email of its own, all found by one Scan.
-    /// - Parameter day: when the emails arrived, such as `2026-12-20`. Otherwise each did when the item says it was charged.
+    /// - Parameters:
+    ///   - day: when the emails arrived, such as `2026-12-20`. Otherwise each did when the item says it was charged.
+    ///   - timeZone: where the owner is.
     func receive(
-        _ items: ReceiptItem..., in address: String = "owner@example.com", on day: String? = nil, hour: Int = 12
+        _ items: ReceiptItem..., in address: String = "owner@example.com", on day: String? = nil, hour: Int = 12,
+        timeZone: String = "GMT"
     ) async throws {
         var answers: [String: ReadingResult] = [:]
         var messages: [FakeMailbox.Message] = []
@@ -526,7 +529,8 @@ struct FakeMail {
                 message(UInt64(number), "Receipt \(number)", daysAgo: now.timeIntervalSince(received) / 86_400))
         }
         let core = Subsflow(
-            reader: FakeReader(bySubject: answers), storage: storage, now: { now }, timeZone: { .gmt })
+            reader: FakeReader(bySubject: answers), storage: storage, now: { now },
+            timeZone: { TimeZone(identifier: timeZone)! })
         try await core.scan(
             FakeMailbox(messages, address: address), .between(DateInterval(start: daysAgo(3650), end: daysAgo(-3650))))
     }

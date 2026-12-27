@@ -86,7 +86,7 @@ public struct Subsflow: Sendable {
                 leftForLater = reason
                 continue
             }
-            let scanned = ScannedEmail(result, of: header, in: address)
+            let scanned = ScannedEmail(result, of: header, in: address, timeZone: timeZone())
             if case .items(let items) = result {
                 report.oneTimePayments += items.count { $0.kind == .oneTime }
                 if items.isEmpty { report.notReceipts.append(header) }

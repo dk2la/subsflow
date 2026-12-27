@@ -9,22 +9,27 @@ struct PastCharges {
     private(set) var apart = Apart()
     private var findings: [Set<Finding.ID>] = []
     /// Those from before the merge.
-    private var members: [(reconciliation: Reconciliation, givesPrice: Bool)] = []
+    private var members: [(reconciliation: Reconciliation, gives: Kept)] = []
     /// The shortest interval so far.
     private var interval: RenewalInterval?
 
     init(until end: CalendarDay) { self.end = end }
 
+    /// What the owner kept of one of them.
+    struct Kept {
+        /// Then the renewals it has dealt with are part of it, even if another device did so after the merge.
+        let renewal: Bool
+        let interval: Bool
+        /// With it come the Notices about that.
+        let price: Bool
+    }
+
     /// Adds what one of them had by then.
-    /// - Parameters:
-    ///   - givesRenewal: whether the next renewal is counted from this one's. Then the renewals it has dealt with are
-    ///     part of it, even if another device did so after the merge.
-    ///   - givesPrice: whether its price was kept, and with it the Notices about that.
-    mutating func add(_ member: Reconciliation, countingBoth: Bool, givesRenewal: Bool, givesPrice: Bool) {
-        members.append((member, givesPrice))
+    mutating func add(_ member: Reconciliation, countingBoth: Bool, giving kept: Kept) {
+        members.append((member, kept))
         let interval = member.subscription.details.renewal.interval
         let shortest = [interval, self.interval].compactMap(\.self).min { $0.tolerance < $1.tolerance }!
-        var added = member.entries.filter { givesRenewal || $1.charge.status == .confirmed || $1.renewal <= end }
+        var added = member.entries.filter { kept.renewal || $1.charge.status == .confirmed || $1.renewal <= end }
         if !countingBoth {
             for (id, other) in Entry.pairs(entries, added, every: shortest) {
                 entries[id] = entries[id]!.combined(with: added[other]!)
@@ -47,9 +52,28 @@ struct PastCharges {
 extension PastCharges {
     /// What the owner hasn't seen yet about those from before the merge.
     func notices(seen: Set<Notice.ID>) -> [Notice] {
-        members.flatMap { member, givesPrice in
-            member.notices(seen: seen).filter { if case .priceChange = $0.kind { givesPrice } else { true } }
+        members.flatMap { member, gives in
+            member.notices(seen: seen).filter { if case .priceChange = $0.kind { gives.price } else { true } }
         }
+    }
+
+    /// The interval that each Finding showed when it last counted.
+    var countedIntervals: [Finding.ID: RenewalInterval] {
+        members.reduce(into: [:]) { $0.merge($1.reconciliation.countedIntervals) { $1 } }
+    }
+
+    /// What an announcement from before the merge still gives: what it gave the one that the owner kept that detail of. Nil
+    /// if it arrived later.
+    func plan(for receipt: Evidence, on day: CalendarDay) -> Reconciliation.Plan? {
+        guard receipt.localDay <= end else { return nil }
+        func gives(_ kept: KeyPath<Kept, Bool>, _ detail: KeyPath<Reconciliation.Plan, Bool>) -> Bool {
+            members.contains { member, gives in
+                gives[keyPath: kept] && member.plans.contains { $0.receipt.source == receipt.source && $0[keyPath: detail] }
+            }
+        }
+        return Reconciliation.Plan(
+            receipt: receipt, day: day, givesDay: gives(\.renewal, \.givesDay), givesPrice: gives(\.price, \.givesPrice),
+            givesInterval: gives(\.interval, \.givesInterval))
     }
 }
 

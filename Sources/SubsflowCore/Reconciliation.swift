@@ -27,10 +27,12 @@ struct Reconciliation {
     /// Nil while it renews.
     private var cancellation: Cancellation?
     /// The interval that each Finding showed when it last counted, and the latest one it showed at all.
-    private var countedIntervals: [Finding.ID: RenewalInterval] = [:]
+    private(set) var countedIntervals: [Finding.ID: RenewalInterval] = [:]
     private var shownIntervals: [Finding.ID: RenewalInterval] = [:]
     /// Renewals that were announced.
-    private var plans: [Plan] = []
+    private(set) var plans: [Plan] = []
+    /// The Charges of renewals it has gone past. None of them is for another renewal as well.
+    private var dealtWith: Set<Charge.ID> = []
     /// Trials that started after it had Ended.
     private var laterTrials: [Evidence] = []
 
@@ -64,9 +66,10 @@ struct Reconciliation {
         (self.stored, self.past, self.today, subscription) = (stored, past, today, stored)
         (renewalDecided, stateDecided) = (stored.decisions.renewal, stored.decisions.state)
         if !stored.state.renews {
-            cancellation = Cancellation(day: stored.decisions.state, until: stored.decisions.state, time: nil)
+            cancellation = Cancellation(day: stored.decisions.state, until: stored.decisions.state)
         }
         entries = past?.entries ?? [:]
+        countedIntervals = past?.countedIntervals ?? [:]
         let findings = Set(stored.sources.map(\.findingID))
         for charge in saved {
             let entry = Entry(charge: charge, findings: findings, every: stored.details.renewal.interval)
@@ -106,6 +109,7 @@ struct Reconciliation {
                 for id in entries.keys { entries[id]!.isAfterCancelling = false }
             } else if cancellation == nil {
                 cancellation = Cancellation(change)
+                cancellation?.isOfTrial = subscription.state == .trial
             }
             subscription.state = state
             stateDecided = change.until
@@ -129,7 +133,8 @@ struct Reconciliation {
     private var interval: RenewalInterval { subscription.details.renewal.interval }
 
     private mutating func apply(_ receipt: Evidence) {
-        if let interval = receipt.interval {
+        // One from before a merge was dealt with there.
+        if let interval = receipt.interval, past.map({ receipt.localDay > $0.end }) ?? true {
             shownIntervals[receipt.finding] = interval
             if !isAfter(receipt, renewalDecided) { countedIntervals[receipt.finding] = interval }
         }
@@ -146,7 +151,9 @@ struct Reconciliation {
         { passRenewal() }
 
         let next = subscription.details.renewal.next
-        let accepts = { [apart] (entry: Entry) in entry.accepts(receipt, apart: apart) }
+        let accepts = { [apart, cancellation] (entry: Entry) in
+            entry.accepts(receipt, apart: apart) && !(cancellation?.isBetween(entry, receipt) ?? false)
+        }
         let known = entries.values
             .filter { abs($0.renewal.days(to: receipt.day)) <= $0.interval.tolerance && accepts($0) }
             .min { ($0.distance(to: receipt), $0.renewal, $0.charge.id) < ($1.distance(to: receipt), $1.renewal, $1.charge.id) }
@@ -229,6 +236,7 @@ struct Reconciliation {
     /// Goes on to the renewal after one that a Receipt was for.
     private mutating func renew(from day: CalendarDay, _ receipt: Evidence, _ id: Charge.ID) {
         count(receipt, for: id)
+        dealtWith.insert(id)
         if subscription.details.renewal.next != day { subscription.details.renewal.next = day }
         subscription.details.renewal.advance()
         followPlans()
@@ -248,6 +256,7 @@ struct Reconciliation {
         subscription.state = .active
         let day = subscription.details.renewal.next
         let id = chargeID(forRenewalOn: day)
+        dealtWith.insert(id)
         if entries[id] == nil {
             entries[id] = Entry(expected: id, of: subscription, on: day, step: step)
             if let plan = plan(for: day) {
@@ -267,13 +276,14 @@ struct Reconciliation {
         }
     }
 
-    /// Just after a merge, the Charge for the next renewal may be one from before it.
+    /// The Charge for the next renewal may have been saved for another day: just before a merge, or when the owner confirmed
+    /// it before an announcement of the right day was found.
     private func chargeID(forRenewalOn day: CalendarDay, where matches: (Entry) -> Bool = { _ in true }) -> Charge.ID {
         let id = Charge.renewalID(of: stored.id, on: day)
-        guard entries[id] == nil, past != nil else { return id }
+        guard entries[id] == nil else { return id }
         return entries.values
             .filter {
-                $0.isPast && matches($0)
+                ($0.isPast || $0.isSaved && $0.charge.status == .confirmed) && !dealtWith.contains($0.charge.id) && matches($0)
                     && abs($0.renewal.days(to: day)) <= min($0.interval.tolerance, interval.tolerance)
             }
             .min { (abs($0.renewal.days(to: day)), $0.charge.id) < (abs($1.renewal.days(to: day)), $1.charge.id) }?
@@ -294,15 +304,24 @@ struct Reconciliation {
 
     private mutating func plan(_ receipt: Evidence, for day: CalendarDay) {
         guard subscription.state.renews else { return }
-        let givesDay = isAfter(receipt, renewalDecided)
-        plans.append(
-            Plan(
-                receipt: receipt, day: day, givesDay: givesDay,
-                givesPrice: past != nil || isAfter(receipt, stored.priceDecided(after: step)), givesInterval: givesDay))
+        // Renewals that had passed when it arrived, and that it isn't about, had no Receipt.
+        while subscription.details.renewal.next < min(receipt.day, today),
+            subscription.details.renewal.next.adding(days: interval.tolerance) < day
+        { passRenewal() }
+
+        let isLaterThanRenewal = isAfter(receipt, renewalDecided)
+        // What one from before a merge gives depends on what the owner kept.
+        let plan =
+            past?.plan(for: receipt, on: day)
+            ?? Plan(
+                receipt: receipt, day: day, givesDay: isLaterThanRenewal,
+                givesPrice: isAfter(receipt, stored.priceDecided(after: step)), givesInterval: isLaterThanRenewal)
+        guard plan.givesDay || plan.givesPrice || plan.givesInterval else { return }
+        plans.append(plan)
         var following = subscription.details.renewal
         following.advance()
         // Unless it is for a later renewal, this one is on another day than was thought.
-        if givesDay, day.adding(days: interval.tolerance) < following.next, subscription.details.renewal.next != day {
+        if plan.givesDay, day.adding(days: interval.tolerance) < following.next, subscription.details.renewal.next != day {
             subscription.details.renewal.next = day
         }
     }
@@ -361,7 +380,10 @@ struct Reconciliation {
                 let isNew = read.contains { $1 != shown[$0] ?? price }
                 shown.merge(read) { $1 }
                 if cancellation != nil, entry.isAfterCancelling { continue }
-                if isNew, isAfter(receipt, decided) { (price, isFromReceipt) = (amount, true) }
+                // An announcement gives the price only if the owner hasn't decided it since.
+                let isAnnounced = entry.receipts.allSatisfy { $0.price == nil }
+                if isNew, isAnnounced || isAfter(receipt, decided) { (price, isFromReceipt) = (amount, true) }
+                if isAnnounced { entries[entry.charge.id]!.charge.amount = price }
             } else if !entry.isSaved || (isFromReceipt && entry.charge.status == .expected) {
                 // A saved one keeps what was assumed then, unless a Receipt from before it shows another price.
                 entries[entry.charge.id]!.charge.amount = price
@@ -430,8 +452,10 @@ private struct Cancellation {
     let until: CalendarDay?
     /// Nil if only the day is known.
     let time: Date?
+    /// Whether it was a Trial, so that the owner wasn't paying yet.
+    var isOfTrial = false
 
-    init(day: CalendarDay?, until: CalendarDay?, time: Date?) {
+    init(day: CalendarDay?, until: CalendarDay?, time: Date? = nil) {
         (self.day, self.until, self.time) = (day, until, time)
     }
 
@@ -450,11 +474,20 @@ private struct Cancellation {
         return receipt.givesDay && receipt.day < min(day, CalendarDay(time, in: .gmt))
     }
 
-    /// Whether the owner should hear about a Charge. If it isn't clear which came first, they should, unless it is for
-    /// the renewal of that very day. A renewal from before the owner cancelled may get its Receipt afterwards.
+    /// Whether the owner should hear about a Charge. If both were on one day and it isn't clear which came first, they
+    /// should, unless it is for a renewal that was due by then and that they were paying for.
     func isWarned(of receipt: Evidence, for entry: Entry) -> Bool {
         if isAfter(receipt) { return false }
-        guard entry.isRenewal, let day, let until else { return true }
-        return !(entry.renewal < day || entry.renewal == day && time != nil && receipt.day <= until)
+        guard entry.isRenewal, !isOfTrial, time != nil, let day, let until else { return true }
+        return entry.renewal > day || receipt.day > until
+    }
+
+    /// Whether the owner cancelled after a Charge and before a Receipt that isn't clearly for the same one. A Charge after
+    /// cancelling must never be hidden by one from before.
+    func isBetween(_ entry: Entry, _ receipt: Evidence) -> Bool {
+        guard entry.charge.status == .confirmed, !entry.isAfterCancelling, receipt.price != nil, !isAfter(receipt) else {
+            return false
+        }
+        return !entry.evidence.contains { $0.day == receipt.day && !$0.amounts.isDisjoint(with: receipt.amounts) }
     }
 }

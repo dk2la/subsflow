@@ -129,6 +129,102 @@ import Testing
         #expect(try await core.findings().flatMap(\.receipts).map(\.date) == [CalendarDay.on("2027-01-24").date])
     }
 
+    // MARK: Announcements close to their day
+
+    /// At any time of the day before, for the owner.
+    @Test(arguments: [("GMT", 0), ("GMT", 10), ("GMT", 14), ("GMT", 22), ("America/Los_Angeles", 30), ("Asia/Bangkok", 16)])
+    func anAnnouncementOnTheDayBeforeIsNoCharge(zone: String, hour: Int) async throws {
+        let id = try await track()
+        mail.clock.set("2027-01-04", hour: 12)
+        try await mail.receive(.receipt("2027-01-05"), on: "2027-01-04", hour: hour, timeZone: zone)
+        mail.clock.set("2027-01-04", hour: hour + 1)
+        let core = mail.clock.core(mail.storage, timeZone: zone)
+        try await core.changeState(of: id, to: .cancelled)
+        mail.clock.set("2027-01-08")
+        #expect(try await mail.history(id).count == 1)
+        #expect(try await core.notices().isEmpty)
+        #expect(try await current(id).state == .ended)
+    }
+
+    /// It is 5 January at six in the morning in Bangkok, and still the 4th in UTC.
+    @Test func aChargeEarlyInTheMorningFarEastIsNoAnnouncement() async throws {
+        let id = try await track()
+        mail.clock.set("2027-01-04", hour: 5)
+        try await mail.clock.core(mail.storage, timeZone: "Asia/Bangkok").changeState(of: id, to: .cancelled)
+        mail.clock.set("2027-01-06")
+        try await mail.receive(.receipt("2027-01-05"), on: "2027-01-04", hour: 23, timeZone: "Asia/Bangkok")
+        #expect(try await mail.history(id).first == "2027-01-05 9.99 EUR confirmed")
+        #expect(try await core.notices().count == 1)
+    }
+
+    /// Nothing was found for 2027.
+    @Test func anAnnouncementMovesTheRenewalAfterOneThatPassed() async throws {
+        let id = try await track(every: yearly)
+        mail.clock.set("2028-01-02")
+        try await mail.receive(.receipt("2028-01-25", every: yearly), on: "2027-12-28")
+        #expect(try await current(id).details.renewal.next == .on("2028-01-25"))
+        mail.clock.set("2028-01-26")
+        #expect(
+            try await mail.history(id) == [
+                "2028-01-25 9.99 EUR expected", "2027-01-05 9.99 EUR expected", "2026-12-05 9.99 EUR confirmed",
+            ])
+    }
+
+    @Test func anOlderAnnouncementAddsNoSecondChargeToAConfirmedOne() async throws {
+        let id = try await track()
+        mail.clock.set("2027-01-10")
+        try await core.confirmCharge(try #require(try await core.charges().of(id).first).id)
+        try await mail.receive(.receipt("2027-01-08"), on: "2026-12-28")
+        #expect(try await mail.history(id) == ["2027-01-05 9.99 EUR confirmed", "2026-12-05 9.99 EUR confirmed"])
+        #expect(try await current(id).details.renewal.next == .on("2027-02-08"))
+        try await mail.receive(.receipt("2027-01-08"))
+        #expect(try await mail.history(id) == ["2027-01-08 9.99 EUR confirmed", "2026-12-05 9.99 EUR confirmed"])
+        #expect(try await current(id).details.renewal.next == .on("2027-02-08"))
+    }
+
+    /// The owner moved the renewal themselves, so both were taken.
+    @Test func aConfirmedChargeIsNotTakenForTheNextRenewal() async throws {
+        let id = try await track()
+        mail.clock.set("2027-01-06")
+        try await core.confirmCharge(try #require(try await core.charges().of(id).first).id)
+        try await core.edit(id, .streamly(next: "2027-01-10"))
+        mail.clock.set("2027-01-12")
+        #expect(try await mail.history(id).prefix(2) == ["2027-01-10 9.99 EUR expected", "2027-01-05 9.99 EUR confirmed"])
+    }
+
+    /// The owner keeps the price of the side it was announced for, or of the other one.
+    @Test(arguments: [(SubscriptionMerge.Side.first, Decimal(12)), (.second, Decimal(8))])
+    func anAnnouncedPriceAndTheChargeAgreeAfterAMerge(kept: SubscriptionMerge.Side, price: Decimal) async throws {
+        let a = try await track()
+        let b = try await core.add(.streamly(8)).id
+        try await mail.receive(.receipt("2027-01-05", 12), on: "2026-12-26")
+        let id = try await merge(a, b) { $0[.price] = kept }
+        mail.clock.set("2027-01-06")
+        #expect(try await mail.history(id).first == "2027-01-05 \(price) EUR expected")
+        #expect(try await current(id).details.price == Money(price, "EUR"))
+        #expect(try await core.notices().count == (kept == .first ? 1 : 0))
+    }
+
+    @Test func anAnnouncedIntervalCountsAfterAMerge() async throws {
+        let a = try await track()
+        let b = try await core.add(.streamly(8)).id
+        try await mail.receive(.receipt("2027-01-05", 99, every: yearly), on: "2026-12-26")
+        let id = try await merge(a, b)
+        mail.clock.set("2027-01-06")
+        #expect(try await current(id).details == .streamly(99, every: yearly, next: "2028-01-05"))
+        #expect(try await core.notices().count == 1)
+    }
+
+    /// Everything is kept from the first one, unless `choose` says something else.
+    private func merge(
+        _ a: UUID, _ b: UUID, _ choose: (inout SubscriptionMerge) -> Void = { _ in }
+    ) async throws -> UUID {
+        var merge = try await core.merge(of: a, b)
+        for detail in SubscriptionMerge.Detail.allCases { merge[detail] = .first }
+        choose(&merge)
+        return try await core.merge(merge).id
+    }
+
     // MARK: Charges around the day of cancelling
 
     /// Cancelled at noon on 20 January, far from any renewal.
@@ -180,6 +276,51 @@ import Testing
         try await core.changeState(of: id, to: .cancelled)
         try await mail.receive(.receipt("2027-01-04"), on: "2027-01-04", hour: 20)
         #expect(try await core.notices().count == 1)
+    }
+
+    /// The owner wasn't paying yet, so nothing was due.
+    @Test func aTrialThatConvertsAfterCancellingWarns() async throws {
+        try await mail.receive(.receipt("2026-12-26", 100, every: yearly, isTrial: true))
+        let finding = try #require(try await core.findings().first)
+        let id = try await core.confirm(
+            finding.id, as: .streamly(100, every: yearly, next: "2027-01-15"), state: .trial).id
+        mail.clock.set("2027-01-15")
+        try await core.changeState(of: id, to: .cancelled)
+        mail.clock.set("2027-01-16")
+        try await mail.receive(.receipt("2027-01-15", 100, every: yearly), on: "2027-01-15", hour: 20)
+        #expect(try await core.notices().map(\.kind) == [.chargeAfterCancelling(Money(100, "EUR"))])
+        #expect(try await current(id).state == .ended)
+    }
+
+    /// The renewal of 5 January was paid, confirmed by the owner, or only expected. They cancel on the 8th.
+    @Test(arguments: ["paid", "confirmed", "expected"], [true, false])
+    func theSameAmountAfterCancellingIsAnotherCharge(before: String, scannedFirst: Bool) async throws {
+        let id = try await track()
+        mail.clock.set("2027-01-08")
+        if before == "confirmed" { try await core.confirmCharge(try #require(try await core.charges().of(id).first).id) }
+        if before == "paid", scannedFirst { try await mail.receive(.receipt("2027-01-05")) }
+        try await core.changeState(of: id, to: .cancelled)
+        mail.clock.set("2027-01-11")
+        try await mail.receive(.receipt("2027-01-10"))
+        if before == "paid", !scannedFirst { try await mail.receive(.receipt("2027-01-05")) }
+
+        let paid = before == "expected" ? [] : ["2027-01-05 9.99 EUR confirmed"]
+        #expect(
+            try await mail.history(id) == ["2027-01-10 9.99 EUR confirmed"] + paid + ["2026-12-05 9.99 EUR confirmed"])
+        #expect(try await core.notices().map(\.day) == [.on("2027-01-10")])
+        #expect(try await current(id).details.renewal.next == .on("2027-02-05"))
+    }
+
+    /// A payment confirmation that comes days later, but says which day it is about.
+    @Test func aSecondEmailAboutTheSameChargeDayIsNoWarning() async throws {
+        let id = try await track()
+        mail.clock.set("2027-01-08")
+        try await mail.receive(.receipt("2027-01-05"))
+        try await core.changeState(of: id, to: .cancelled)
+        mail.clock.set("2027-01-11")
+        try await mail.receive(.receipt("2027-01-05"), on: "2027-01-10")
+        #expect(try await mail.history(id).count == 2)
+        #expect(try await core.notices().isEmpty)
     }
 
     // MARK: Paid before cancelling
