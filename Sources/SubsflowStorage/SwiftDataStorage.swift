@@ -16,7 +16,7 @@ public actor SwiftDataStorage: ModelActor, Storage {
 
     private static let records: [any SyncedRecord.Type] = [
         StoredSubscription.self, StoredUsageBasedService.self, StoredCharge.self, StoredScannedEmail.self,
-        StoredMailbox.self, StoredLastScan.self,
+        StoredMailbox.self, StoredLastScan.self, StoredSeenNotice.self,
     ]
 
     /// Every kind of record in the store.

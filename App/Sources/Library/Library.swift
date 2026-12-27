@@ -8,6 +8,8 @@ final class Library {
     private(set) var subscriptions = SubscriptionList()
     private(set) var usageBasedServices = UsageBasedServiceList()
     private(set) var charges = ChargeHistory()
+    /// What the owner should still see, newest first.
+    private(set) var notices: [Notice] = []
     /// The day the rest was loaded for.
     private(set) var today: CalendarDay
     /// Why the data couldn't be loaded.
@@ -40,9 +42,9 @@ final class Library {
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
             try await scans.reload()
-            let services = try await core.usageBasedServices()
+            let (services, notices) = (try await core.usageBasedServices(), try await core.notices())
             (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
-            usageBasedServices = services
+            (usageBasedServices, self.notices) = (services, notices)
         } catch {
             problem = error.localizedDescription
         }

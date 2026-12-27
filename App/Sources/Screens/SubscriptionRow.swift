@@ -4,6 +4,8 @@ import SwiftUI
 /// One Subscription in the list.
 struct SubscriptionRow: View {
     let subscription: Subscription
+    /// The latest the owner hasn't seen. It takes the place of the Mailbox.
+    let notice: Notice?
     let today: CalendarDay
     let isCurrent: Bool
     let open: () -> Void
@@ -29,7 +31,11 @@ struct SubscriptionRow: View {
                 .textStyle(.extraSmall)
                 .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
                 .layoutPriority(1)
-            if let source = subscription.source {
+            if let notice {
+                Text(notice.kind.shortText)
+                    .textStyle(.extraSmall, .medium)
+                    .foregroundStyle(ThemeColor.warning)
+            } else if let source = subscription.source {
                 Text(source.mailbox)
                     .textStyle(.extraSmall)
                     .foregroundStyle(ThemeColor.sidebarMutedForeground)

@@ -62,6 +62,11 @@ extension CalendarDay {
         CalendarDay(Self.calendar.date(byAdding: .day, value: days, to: date)!, in: .gmt)
     }
 
+    /// How many days later the other day is.
+    func days(to other: CalendarDay) -> Int {
+        Self.calendar.dateComponents([.day], from: date, to: other.date).day!
+    }
+
     /// The given day of the month that many months later, or that month's last day if it is shorter.
     func adding(months: Int, dayOfMonth: Int) -> CalendarDay {
         let first = CalendarDay(year: year, month: month, day: 1).date

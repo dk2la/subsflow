@@ -37,9 +37,13 @@ import Testing
                 "StoredSubscription": sync.union([
                     "id", "name", "amount", "currency", "intervalCount", "intervalUnit", "nextRenewal",
                     "renewalDayOfMonth", "category", "state", "remindersAreOff", "trialReminderDays",
-                    "renewalReminderDays", "cancellationLink", "sourceMailbox", "sourceFinding",
+                    "renewalReminderDays", "cancellationLink", "sourceMailbox", "sourceFinding", "otherSources",
+                    "priceDecided", "renewalDecided", "stateDecided",
                 ]),
-                "StoredUsageBasedService": sync.union(["id", "name", "category", "sourceMailbox", "sourceFinding"]),
+                "StoredUsageBasedService": sync.union([
+                    "id", "name", "category", "sourceMailbox", "sourceFinding", "otherSources",
+                ]),
+                "StoredSeenNotice": sync.union(["id"]),
                 "StoredCharge": sync.union(["id", "itemID", "day", "amount", "currency", "status"]),
                 "StoredScannedEmail": sync.union(["mailbox", "emailID", "outcome"]),
                 "StoredMailbox": sync.union(["address", "connection"]),
@@ -67,9 +71,13 @@ import Testing
     private func makeStoreFromBeforeSyncing(with id: UUID) throws {
         let current = NSManagedObjectModel.makeManagedObjectModel(for: SwiftDataStorage.models)!
         let model = current.copy() as! NSManagedObjectModel
-        model.entities.removeAll { ["StoredMailbox", "StoredLastScan"].contains($0.name) }
+        model.entities.removeAll { ["StoredMailbox", "StoredLastScan", "StoredSeenNotice"].contains($0.name) }
         for entity in model.entities {
-            entity.properties.removeAll { ["writer", "removed", "sourceMailbox", "sourceFinding"].contains($0.name) }
+            let added = [
+                "writer", "removed", "sourceMailbox", "sourceFinding", "otherSources", "priceDecided", "renewalDecided",
+                "stateDecided",
+            ]
+            entity.properties.removeAll { added.contains($0.name) }
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)

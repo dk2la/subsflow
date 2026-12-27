@@ -1,0 +1,268 @@
+import Foundation
+
+/// A Subscription as it stands on a day: what the owner decided, brought up to date with its Receipts and the renewal
+/// dates that passed.
+///
+/// It is worked out from what is stored whenever it is needed, and it depends on nothing else. So it makes no
+/// difference when or in which order Receipts were found, or on which device. Nothing of it is saved by itself, so it
+/// never replaces something the owner did.
+struct Reconciliation {
+    /// The Subscription as it was stored.
+    private let stored: Subscription
+    private(set) var subscription: Subscription
+    private var entries: [Charge.ID: Entry] = [:]
+    /// The Receipts that changed the price or interval, oldest first.
+    private var changes: [(from: Notice.Terms, to: Notice.Terms, entry: Entry)] = []
+
+    /// Its Charges, with an expected one for each renewal that passed without evidence.
+    var charges: [Charge] { entries.values.map(\.charge) }
+
+    /// - Parameters:
+    ///   - receipts: all Receipts from its sources, in any order.
+    ///   - saved: its Charges in storage.
+    init(_ stored: Subscription, receipts: [Receipt], saved: [Charge], today: CalendarDay, timeZone: TimeZone) {
+        self.stored = stored
+        subscription = stored
+        for charge in saved { entries[charge.id] = Entry(charge: charge) }
+        for evidence in Evidence.sorted(receipts, today: today, timeZone: timeZone) { apply(evidence, today: today) }
+        passRenewals(today: today)
+        applyPrices()
+    }
+
+    // MARK: Renewals
+
+    private var tolerance: Int { subscription.details.renewal.interval.tolerance }
+
+    private mutating func apply(_ receipt: Evidence, today: CalendarDay) {
+        // Renewals that are too long ago for this Receipt had none.
+        while subscription.state.renews, subscription.details.renewal.next < today,
+            subscription.details.renewal.next.adding(days: tolerance) < receipt.day
+        { passRenewal() }
+
+        let next = subscription.details.renewal.next
+        let nextID = Charge.renewalID(of: stored.id, on: next)
+        let known = entries.values
+            .filter { abs($0.renewal.days(to: receipt.day)) <= tolerance && $0.accepts(receipt) }
+            .min { ($0.distance(to: receipt), $0.renewal, $0.charge.id) < ($1.distance(to: receipt), $1.renewal, $1.charge.id) }
+        let distance = abs(next.days(to: receipt.day))
+        let isForNext =
+            distance <= tolerance && distance <= known?.distance(to: receipt) ?? .max
+            && entries[nextID]?.accepts(receipt) ?? true
+
+        guard receipt.price != nil else {
+            // It may only announce a renewal, or say that there won't be one.
+            if isForNext, subscription.state == .active, receipt.day >= next {
+                add(receipt, id: nextID, renewal: next)
+                if isAfter(receipt, stored.decisions.renewal) { renew(from: next, receipt) }
+            } else if let known, known.charge.status == .expected, receipt.day >= known.renewal {
+                add(receipt, id: known.charge.id, renewal: known.renewal)
+            }
+            return
+        }
+
+        if subscription.state == .trial, isAfter(receipt, stored.decisions.state) { subscription.state = .active }
+        let movesSchedule = subscription.state == .active && isAfter(receipt, stored.decisions.renewal)
+        if isForNext {
+            add(receipt, id: nextID, renewal: next)
+            if movesSchedule { renew(from: next, receipt) }
+        } else if let known {
+            add(receipt, id: known.charge.id, renewal: known.renewal)
+        } else {
+            let isNewest = entries.values.allSatisfy { $0.renewal < receipt.day }
+            var id = Charge.renewalID(of: stored.id, on: receipt.day)
+            if entries[id] != nil { id += "/\(receipt.source.emailID.hex)" }
+            add(receipt, id: id, renewal: receipt.day)
+            if movesSchedule, isNewest { renew(from: receipt.day, receipt) }
+        }
+    }
+
+    private func isAfter(_ receipt: Evidence, _ decision: CalendarDay?) -> Bool {
+        decision.map { receipt.day > $0 } ?? true
+    }
+
+    private mutating func add(_ receipt: Evidence, id: Charge.ID, renewal: CalendarDay) {
+        // The amount of a new one is filled in with the prices.
+        var entry = entries[id] ?? Entry(expected: id, of: stored, on: renewal)
+        entry.receipts.append(receipt)
+        entry.charge.status = .confirmed
+        if receipt.price != nil || !entry.isSaved { entry.charge.day = receipt.localDay }
+        entries[id] = entry
+    }
+
+    /// Goes on to the renewal after one that a Receipt was for.
+    private mutating func renew(from day: CalendarDay, _ receipt: Evidence) {
+        if let interval = receipt.newInterval { subscription.details.renewal.interval = interval }
+        if subscription.details.renewal.next != day { subscription.details.renewal.next = day }
+        subscription.details.renewal.advance()
+    }
+
+    /// Deals with the next renewal date, which passed without evidence.
+    private mutating func passRenewal() {
+        subscription.state = .active
+        let day = subscription.details.renewal.next
+        let id = Charge.renewalID(of: stored.id, on: day)
+        if entries[id] == nil { entries[id] = Entry(expected: id, of: stored, on: day) }
+        subscription.details.renewal.advance()
+    }
+
+    /// Deals with every renewal date before today. The day itself still counts as upcoming, because its Receipt may
+    /// yet arrive.
+    private mutating func passRenewals(today: CalendarDay) {
+        while subscription.details.renewal.next < today, subscription.state != .ended {
+            if subscription.state.renews { passRenewal() } else { subscription.state = .ended }
+        }
+    }
+
+    // MARK: Prices
+
+    /// Goes through the Charges in the order they were taken. A Receipt changes the price only if it says something
+    /// else than the one before. Otherwise a price the owner corrected would be undone by every new Receipt.
+    private mutating func applyPrices() {
+        var price = stored.details.price
+        var isFromReceipt = false
+        var shown: Money?
+        for entry in entries.values.sorted(by: { ($0.order, $0.charge.id) < ($1.order, $1.charge.id) }) {
+            guard let receipt = entry.receipts.last(where: { $0.price != nil }), let amount = receipt.price else {
+                // A saved one keeps what was assumed then, unless a Receipt from before it shows another price.
+                if !entry.isSaved || (isFromReceipt && entry.charge.status == .expected) {
+                    entries[entry.charge.id]!.charge.amount = price
+                }
+                continue
+            }
+            entries[entry.charge.id]!.charge.amount = amount
+            let before = price
+            let isNew = amount != (shown ?? price)
+            shown = amount
+            guard !isAfterCancelling(entry) else { continue }
+            if isNew, isAfter(receipt, stored.decisions.price) { (price, isFromReceipt) = (amount, true) }
+
+            let interval = entry.receipts.first { $0.newInterval != nil && isAfter($0, stored.decisions.renewal) }
+            guard price != before || interval != nil else { continue }
+            let current = subscription.details.renewal.interval
+            changes.append(
+                (
+                    from: Notice.Terms(price: before, interval: interval?.oldInterval ?? current),
+                    to: Notice.Terms(price: price, interval: interval?.newInterval ?? current), entry: entry
+                ))
+        }
+        subscription.details.price = price
+    }
+
+    // MARK: Notices
+
+    private func isAfterCancelling(_ entry: Entry) -> Bool {
+        guard !stored.state.renews, let first = entry.receipts.first(where: { $0.price != nil }) else { return false }
+        guard let cancelled = stored.decisions.state else { return true }
+        // A renewal from before the owner cancelled may still get its Receipt afterwards.
+        return first.day > cancelled && entry.renewal >= cancelled
+    }
+
+    func notices(seen: Set<Notice.ID>) -> [Notice] {
+        let warnings = entries.values.filter(isAfterCancelling).compactMap { entry -> Notice? in
+            let notices = entry.receipts.filter { $0.price != nil }.map {
+                notice(.chargeAfterCancelling(entries[entry.charge.id]!.charge.amount), "cancelled", $0, entry)
+            }
+            // Another email about the same Charge is nothing new.
+            return notices.contains { seen.contains($0.id) } ? nil : notices.last
+        }
+        let priceChanges = changes.map { change in
+            notice(
+                .priceChange(from: change.from, to: change.to), "price",
+                change.entry.receipts.last { $0.price != nil }!, change.entry)
+        }
+        let unseen = priceChanges.lastIndex { seen.contains($0.id) }.map { priceChanges[($0 + 1)...] }
+        return warnings + (unseen ?? priceChanges[...])
+    }
+
+    private func notice(_ kind: Notice.Kind, _ name: String, _ receipt: Evidence, _ entry: Entry) -> Notice {
+        Notice(
+            id: "\(name)/\(stored.id.uuidString)/\(receipt.source.emailID.hex)", subscriptionID: stored.id, kind: kind,
+            day: entry.charge.day, link: receipt.source.link)
+    }
+}
+
+/// A Charge and the Receipts for it.
+private struct Entry {
+    var charge: Charge
+    /// The renewal date it is for, which can differ from the day it was taken.
+    let renewal: CalendarDay
+    let isSaved: Bool
+    /// Oldest first.
+    var receipts: [Evidence] = []
+
+    init(charge: Charge) {
+        self.charge = charge
+        renewal = charge.renewal ?? charge.day
+        isSaved = true
+    }
+
+    init(expected id: Charge.ID, of subscription: Subscription, on day: CalendarDay) {
+        charge = Charge(
+            id: id, itemID: subscription.id, day: day, amount: subscription.details.price, status: .expected)
+        renewal = day
+        isSaved = false
+    }
+
+    /// Where it comes among the others, the same on every device.
+    var order: CalendarDay { receipts.last { $0.price != nil }?.day ?? renewal }
+
+    func distance(to receipt: Evidence) -> Int { abs(renewal.days(to: receipt.day)) }
+
+    /// An invoice and a payment confirmation are for one Charge. Another amount on another day is another Charge.
+    func accepts(_ receipt: Evidence) -> Bool {
+        guard let last = receipts.last(where: { $0.price != nil }), let price = receipt.price else { return true }
+        return last.price == price || last.day == receipt.day
+    }
+}
+
+/// A Receipt that a Charge or a renewal follows from.
+private struct Evidence {
+    let source: Receipt
+    /// The day in UTC, so that devices in different time zones come to the same result.
+    let day: CalendarDay
+    /// The day for the owner.
+    let localDay: CalendarDay
+    /// Nil if the Receipt doesn't give it.
+    let price: Money?
+    /// Set if the Receipt says another interval than the ones before it.
+    var oldInterval: RenewalInterval?
+    var newInterval: RenewalInterval?
+
+    /// Oldest first. Leaves out what is only announced, Trials, whose price is what they will cost later, and Receipts
+    /// for nothing.
+    static func sorted(_ receipts: [Receipt], today: CalendarDay, timeZone: TimeZone) -> [Evidence] {
+        var shown: RenewalInterval?
+        return receipts.enumerated().map { index, receipt in
+            (
+                index,
+                Evidence(
+                    source: receipt, day: CalendarDay(receipt.date, in: .gmt),
+                    localDay: CalendarDay(receipt.date, in: timeZone), price: receipt.item.price)
+            )
+        }
+        .filter { $1.localDay <= today }
+        .sorted { a, b in
+            (a.1.day, a.1.source.date, a.1.source.emailID.value, a.0)
+                < (b.1.day, b.1.source.date, b.1.source.emailID.value, b.0)
+        }
+        .compactMap { _, evidence in
+            var evidence = evidence
+            if let interval = evidence.source.item.renewal, (1...999).contains(interval.count) {
+                if let shown, !shown.isSame(as: interval) {
+                    (evidence.oldInterval, evidence.newInterval) = (shown, interval)
+                }
+                shown = interval
+            }
+            let isPaid = evidence.price.map { $0.amount > 0 } ?? true
+            return isPaid && !evidence.source.item.isTrial ? evidence : nil
+        }
+    }
+}
+
+extension Charge {
+    /// The renewal date in its id. Nil if it isn't for a renewal.
+    fileprivate var renewal: CalendarDay? {
+        let parts = id.split(separator: "/")
+        return parts.count > 1 ? CalendarDay(String(parts[1])) : nil
+    }
+}

@@ -45,28 +45,30 @@ extension Subsflow {
         FindingDetails(finding, today: today, timeZone: timeZone())
     }
 
-    /// Starts tracking the Subscription of a Finding, with a confirmed Charge for each of its Receipts.
+    /// Starts tracking the Subscription of a Finding. Its Receipts become confirmed Charges.
     @discardableResult
     public func confirm(
         _ id: Finding.ID, as details: SubscriptionDetails, state: SubscriptionState = .active
     ) async throws -> Subscription {
         let finding = try await finding(id, .subscription)
+        let suggested = self.details(of: finding)
+        // What the owner left as it was is only as recent as the Receipts that say so.
+        let latest = min(CalendarDay(finding.latest.date, in: .gmt), decisionDay)
         let subscription = Subscription(
-            id: finding.itemID, details: try details.checked(today: today), state: state, source: finding.source)
-        let charges = charges(of: finding) { _, _, day in Charge.renewalID(of: subscription.id, on: day) }
-        for charge in charges { try await storage.save(charge) }
-        // Last, because this is what removes the Finding. If saving stops before, it can be confirmed again.
+            id: finding.itemID, details: try details.checked(today: today), state: state, source: finding.source,
+            decisions: OwnerDecisions(
+                price: details.price == suggested.price ? latest : decisionDay,
+                renewal: details.renewal == suggested.renewal ? latest : decisionDay,
+                state: state == suggested.state ? latest : decisionDay))
         try await storage.save(subscription)
         return subscription
     }
 
-    /// Starts tracking the Usage-based Service of a Finding, with a confirmed Charge for each of its Receipts.
+    /// Starts tracking the Usage-based Service of a Finding. Its Receipts become confirmed Charges.
     @discardableResult
     public func confirm(_ id: Finding.ID, as details: UsageBasedServiceDetails) async throws -> UsageBasedService {
         let finding = try await finding(id, .usageBased)
         let service = UsageBasedService(id: finding.itemID, details: try details.checked(), source: finding.source)
-        let charges = charges(of: finding) { email, line, _ in Charge.usageID(of: service.id, in: email, line: line) }
-        for charge in charges { try await storage.save(charge) }
         try await storage.save(service)
         return service
     }
@@ -76,25 +78,6 @@ extension Subsflow {
             throw FindingError.notFound
         }
         return finding
-    }
-
-    /// The Charges its Receipts confirm, oldest first, so that of two with one id the newest stays. A Trial has
-    /// none: its price is what it will cost later.
-    /// - Parameter id: from the email, the position among its Receipts in this Finding, and the day.
-    private func charges(
-        of finding: Finding, id: (GmailMessageID, Int, CalendarDay) -> Charge.ID
-    ) -> [Charge] {
-        var lines: [GmailMessageID: Int] = [:]
-        return finding.receipts.compactMap { receipt -> Charge? in
-            let line = lines[receipt.emailID, default: 0]
-            lines[receipt.emailID] = line + 1
-            let day = CalendarDay(receipt.date, in: timeZone())
-            guard let price = receipt.item.price, price.amount > 0, !receipt.item.isTrial, day <= today else {
-                return nil
-            }
-            return Charge(
-                id: id(receipt.emailID, line, day), itemID: finding.itemID, day: day, amount: price, status: .confirmed)
-        }.reversed()
     }
 }
 

@@ -34,6 +34,9 @@ struct SubscriptionDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     summary
+                    NoticeRows(notices: library.notices(of: subscription.id)) { id in
+                        attempt { try await library.markSeen(id) }
+                    }
                     detailRows
                     SubscriptionReminderRows(subscription: subscription) { timing in
                         attempt { try await library.setReminder(of: subscription.id, to: timing) }
@@ -93,7 +96,7 @@ struct SubscriptionDetailView: View {
             if let page = details.cancellationPage {
                 CancellationLinkRow(page: page) { openURL(page.url) }
             }
-            if let source = subscription.source { ValueRow(label: "Mailbox", value: source.mailbox) }
+            ForEach(subscription.sources, id: \.self) { ValueRow(label: "Mailbox", value: $0.mailbox) }
         }
     }
 

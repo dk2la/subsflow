@@ -1,0 +1,82 @@
+import Foundation
+
+extension Subsflow {
+    /// Everything tracked as it stands today. None of it is saved: only something the owner did is, together with what
+    /// had passed by then. Otherwise a device that was offline could replace a newer edit made on another one.
+    func reconciled() async throws -> (subscriptions: [Reconciliation], charges: [Charge]) {
+        // Charges come last, so that a renewal saved in between is in at least one of the two.
+        let subscriptions = try await storage.subscriptions()
+        let services = try await storage.usageBasedServices()
+        let receipts = try await receiptsByFinding()
+        let saved = Dictionary(grouping: try await storage.charges(), by: \.itemID)
+
+        let reconciled = subscriptions.map { subscription in
+            Reconciliation(
+                subscription, receipts: subscription.sources.flatMap { receipts[$0.findingID] ?? [] },
+                saved: saved[subscription.id] ?? [], today: today, timeZone: timeZone())
+        }
+        var charges = Dictionary(saved.values.joined().map { ($0.id, $0) }) { first, _ in first }
+        for charge in reconciled.flatMap(\.charges) { charges[charge.id] = charge }
+        for service in services {
+            let receipts = service.sources.flatMap { receipts[$0.findingID] ?? [] }
+            for charge in usageCharges(of: service.id, receipts) { charges[charge.id] = charge }
+        }
+        return (reconciled, Array(charges.values))
+    }
+
+    /// The Receipts read so far by the id of the Finding they belong to, newest first.
+    func receiptsByFinding() async throws -> [Finding.ID: [Receipt]] {
+        let receipts = try await storage.scannedEmails().flatMap { email -> [Receipt] in
+            guard case .receipts(let receipts) = email.outcome else { return [] }
+            return receipts
+        }
+        return Dictionary(grouping: receipts, by: \.findingID)
+            .mapValues { $0.sorted { ($0.date, $0.emailID.value) > ($1.date, $1.emailID.value) } }
+    }
+
+    /// Changes a Subscription as it stands today, which `change` is also given. If the owner changed its price, renewal
+    /// or state, what had passed by then is saved with it, so that the change applies only from now on.
+    func update(
+        _ id: Subscription.ID, _ change: @Sendable (inout Subscription, CalendarDay) throws -> Void
+    ) async throws {
+        let (today, decisionDay, timeZone) = (today, decisionDay, timeZone())
+        let receipts = try await receiptsByFinding()
+        let saved = try await storage.charges().filter { $0.itemID == id }
+        let found = try await storage.updateSubscription(id) { stored in
+            let current = Reconciliation(
+                stored, receipts: stored.sources.flatMap { receipts[$0.findingID] ?? [] }, saved: saved, today: today,
+                timeZone: timeZone)
+            var changed = current.subscription
+            try change(&changed, today)
+            guard changed.recordDecisions(since: current.subscription, on: decisionDay) else {
+                // What was worked out stays unsaved, so that a Receipt found later can still correct it.
+                (changed.details.price, changed.details.renewal, changed.state) = (
+                    stored.details.price, stored.details.renewal, stored.state
+                )
+                stored = changed
+                return []
+            }
+            // A price from a Receipt isn't saved as the owner's own, or the change couldn't be told any more.
+            if changed.details.price == current.subscription.details.price {
+                changed.details.price = stored.details.price
+            }
+            stored = changed
+            return current.charges
+        }
+        guard found else { throw SubscriptionError.notFound }
+    }
+
+    /// The Charges that Receipts show for a Usage-based Service: one for each amount that was taken.
+    private func usageCharges(of id: UsageBasedService.ID, _ receipts: [Receipt]) -> [Charge] {
+        var lines: [GmailMessageID: Int] = [:]
+        return receipts.compactMap { receipt in
+            let line = lines[receipt.emailID, default: 0]
+            lines[receipt.emailID] = line + 1
+            let day = CalendarDay(receipt.date, in: timeZone())
+            guard let price = receipt.item.price, price.amount > 0, day <= today else { return nil }
+            return Charge(
+                id: Charge.usageID(of: id, in: receipt.emailID, line: line), itemID: id, day: day, amount: price,
+                status: .confirmed)
+        }
+    }
+}

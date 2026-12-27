@@ -150,7 +150,8 @@ struct SubscriptionListView: View {
         LazyVStack(spacing: 1) {
             ForEach(subscriptions) { subscription in
                 SubscriptionRow(
-                    subscription: subscription, today: library.today, isCurrent: selection == subscription.id
+                    subscription: subscription, notice: library.notices(of: subscription.id).first,
+                    today: library.today, isCurrent: selection == subscription.id
                 ) { selection = subscription.id }
             }
         }

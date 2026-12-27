@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// The Finding that a tracked item was confirmed from. The core keeps it, whatever the owner edits.
-public struct ItemSource: Hashable, Sendable {
+/// A Finding whose Receipts are for a tracked item. The core keeps it, whatever the owner edits.
+public struct ItemSource: Hashable, Sendable, Codable {
     /// The address of the Mailbox its Receipts are in.
     public let mailbox: String
     /// The id of the Finding. Later Receipts with the same one are for this item.

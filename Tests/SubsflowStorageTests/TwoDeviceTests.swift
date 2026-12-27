@@ -226,6 +226,65 @@ import Testing
         }
     }
 
+    // MARK: Later Receipts
+
+    /// Both track Streamly at 5 EUR, confirmed on 26 December 2026 from a Receipt of the day before.
+    private func trackOnBoth() async throws -> UUID {
+        let core = try phone.open(on: "2026-12-26")
+        try await core.scan(OneEmail(address: "owner@example.com"), .last(days: 30))
+        var details = rent(5, next: "2027-01-25")
+        details.name = "Streamly"
+        let id = try await core.confirm(try #require(try await core.findings().first).id, as: details).id
+        try iCloud.sync(phone, mac)
+        return id
+    }
+
+    /// A Scan of an email from the day before.
+    private func scan(_ device: FakeICloud.Device, on day: String, _ price: Decimal, email: UInt64) async throws {
+        let now = CalendarDay(day)!.date
+        let core = Subsflow(
+            reader: PriceReader(price: price), storage: try device.storage(), now: { now }, timeZone: { .gmt })
+        try await core.scan(OneEmail(id: email), .last(days: 30))
+    }
+
+    @Test(arguments: [true, false])
+    func aReceiptReadOnBothDevicesGivesOneChargeAndOneNotice(phoneIsLast: Bool) async throws {
+        let id = try await trackOnBoth()
+        for device in [phone, mac] {
+            try await scan(device, on: "2027-01-26", 12, email: 2)
+            // Saves what each has worked out.
+            try await device.open(on: "2027-01-26").setReminder(of: id, to: .off)
+        }
+        if phoneIsLast { try iCloud.sync(mac, phone) } else { try iCloud.sync(phone, mac) }
+
+        for device in [phone, mac] {
+            let core = try device.open(on: "2027-01-26")
+            #expect(try await core.charges().of(id).map(\.day.description) == ["2027-01-25", "2026-12-25"])
+            #expect(try await core.notices().count == 1)
+            #expect(try await core.subscriptions()[id]?.details.price == Money(12, "EUR"))
+        }
+
+        try await mac.open(on: "2027-01-27").markSeen(try #require(try await mac.open(on: "2027-01-27").notices().first).id)
+        try iCloud.sync(mac, phone)
+        for device in [phone, mac] { #expect(try await device.open(on: "2027-01-27").notices().isEmpty) }
+    }
+
+    /// The Mac applies a Receipt while the phone, offline, holds a decision from the same time.
+    @Test(arguments: [true, false])
+    func aReceiptNeverUndoesWhatTheOwnerDidElsewhere(phoneIsLast: Bool) async throws {
+        let id = try await trackOnBoth()
+        try await phone.open(on: "2027-01-10").changeState(of: id, to: .cancelled)
+        try await scan(mac, on: "2027-01-26", 12, email: 2)
+        #expect(try await mac.open(on: "2027-01-26").subscriptions()[id]?.state == .active)
+        if phoneIsLast { try iCloud.sync(mac, phone) } else { try iCloud.sync(phone, mac) }
+
+        for device in [phone, mac] {
+            let core = try device.open(on: "2027-01-26")
+            #expect(try await core.subscriptions()[id]?.state == .ended)
+            #expect(try await core.notices().map(\.kind) == [.chargeAfterCancelling(Money(12, "EUR"))])
+        }
+    }
+
     // MARK: Scanned emails
 
     @Test func anEmailScannedOnBothDevicesCountsOnce() async throws {
@@ -273,6 +332,14 @@ import Testing
         let list = try await core.subscriptions()
         #expect(list[id]?.details.price == Money(900, "EUR"))
         #expect(list[added.id] == added)
+    }
+}
+
+struct PriceReader: ReceiptReader {
+    let price: Decimal
+    func checkReady() {}
+    func read(_ email: Email) -> ReadingResult {
+        .items([ReceiptItem(service: "Streamly", kind: .subscription, price: Money(price, "EUR"))])
     }
 }
 

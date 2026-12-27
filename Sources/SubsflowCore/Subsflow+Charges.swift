@@ -1,19 +1,16 @@
 import Foundation
 
 extension Subsflow {
-    /// Every Charge up to today, with an expected one for each renewal that passed without evidence.
+    /// Every Charge up to today, with a confirmed one for each Receipt and an expected one for each
+    /// renewal that passed without evidence.
     public func charges() async throws -> ChargeHistory {
-        // In this order, so that a renewal saved in between is in at least one of the two.
-        let expected = try await caughtUp().charges
-        let saved = try await storage.charges()
-        let ids = Set(saved.map(\.id))
-        return ChargeHistory(saved + expected.filter { !ids.contains($0.id) })
+        ChargeHistory(try await reconciled().charges)
     }
 
     /// Records that the owner knows a Charge was taken.
     public func confirmCharge(_ id: Charge.ID) async throws {
         if try await storage.updateCharge(id, { $0.status = .confirmed }) { return }
-        guard var charge = try await caughtUp().charges.first(where: { $0.id == id }) else {
+        guard var charge = try await reconciled().charges.first(where: { $0.id == id }) else {
             throw ChargeError.notFound
         }
         charge.status = .confirmed

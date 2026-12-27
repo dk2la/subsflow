@@ -36,11 +36,13 @@ Receipts the on-device model can't read go to the review list, with a button to 
 ### Reviewing what was found
 - New finds wait for you to confirm, edit or dismiss them. A dismissed one comes back only if the same service sends a new receipt.
 - Receipts for subscriptions you already confirmed update them automatically. Price changes are flagged.
+- A Receipt counts for a renewal if it is at most a quarter of the interval away from it, and never more than two weeks: 7 days for a monthly renewal, 1 for a weekly one. One further away is a separate Charge, and the next renewal is counted from it.
+- Your own changes win over Receipts dated up to that day. Later Receipts change a price or interval only if they say something else than the Receipt before them.
 - The same service in two mailboxes counts as two subscriptions, and you can merge them.
 - One-time payments are ignored.
 
 ### Tracking
-- States: Trial, Active, Cancelled (still usable) and Ended. You cancel with the provider; the app records it and warns you if another charge arrives.
+- States: Trial, Active, Cancelled (still usable) and Ended. You cancel with the provider; the app records it and warns you if another charge arrives, until you have seen it.
 - Past charges are kept. A renewal with no receipt is marked "expected".
 - Reminders on the iPhone: 2 days before a trial ends and 7 days before a yearly renewal. Adjustable per subscription, and can be turned on for the Mac.
 - Currencies: taken from the receipt, or chosen by you (EUR or USD) when adding by hand. Nothing is converted.

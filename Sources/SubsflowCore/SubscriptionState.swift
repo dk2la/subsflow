@@ -17,25 +17,3 @@ public enum SubscriptionState: String, Hashable, Sendable, CaseIterable {
         Self.allCases.filter { $0 != self && !(self == .ended && $0 == .cancelled) }
     }
 }
-
-extension Subscription {
-    /// Deals with every renewal date before today, and returns an expected Charge for each. The day itself still
-    /// counts as upcoming, because its Receipt may yet arrive.
-    mutating func catchUp(to today: CalendarDay) -> [Charge] {
-        var charges: [Charge] = []
-        while details.renewal.next < today, state != .ended {
-            guard state.renews else {
-                state = .ended
-                return charges
-            }
-            state = .active
-            let day = details.renewal.next
-            charges.append(
-                Charge(
-                    id: Charge.renewalID(of: id, on: day), itemID: id, day: day, amount: details.price,
-                    status: .expected))
-            details.renewal.advance()
-        }
-        return charges
-    }
-}
