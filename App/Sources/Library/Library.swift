@@ -11,17 +11,22 @@ final class Library {
     private(set) var today: CalendarDay
     /// Why the data couldn't be loaded.
     private(set) var problem: String?
+    /// The Mailboxes, their Scans, and what waits for review.
+    let scans: Scans
     private let core: Subsflow
 
     init(core: Subsflow) {
         self.core = core
         today = core.today
+        scans = Scans(core: core)
+        scans.changed = { [weak self] in await self?.reload() }
     }
 
     /// Asks the core again. Needed after any change that doesn't go through this class, and on a new day.
     func reload() async {
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
+            try await scans.reload()
             (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
         } catch {
             problem = error.localizedDescription

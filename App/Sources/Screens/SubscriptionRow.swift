@@ -28,6 +28,13 @@ struct SubscriptionRow: View {
             Text(details.renewal.interval.text)
                 .textStyle(.extraSmall)
                 .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
+                .layoutPriority(1)
+            if let source = subscription.source {
+                Text(source.mailbox)
+                    .textStyle(.extraSmall)
+                    .foregroundStyle(ThemeColor.sidebarMutedForeground)
+                    .truncationMode(.middle)
+            }
             Spacer(minLength: 0)
             Text(details.price.text)
                 .textStyle(.extraSmall, .medium)

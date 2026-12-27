@@ -4,6 +4,7 @@ import SwiftUI
 /// The sidebar: search, Categories, and the Subscriptions in the chosen one.
 struct SubscriptionListView: View {
     @Binding var selection: Subscription.ID?
+    @Binding var screen: Screen?
     @Environment(Library.self) private var library
     @State private var query = SubscriptionQuery()
     @State private var isAdding = false
@@ -23,6 +24,7 @@ struct SubscriptionListView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     SidebarSearchField(prompt: "Search", text: $query.search)
+                    ScreenRows(screen: $screen).padding(.top, 8)
                     categories.padding(.top, 8)
                     listHeader
                     list

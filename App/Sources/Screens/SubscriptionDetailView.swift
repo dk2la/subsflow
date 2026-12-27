@@ -86,6 +86,7 @@ struct SubscriptionDetailView: View {
                 ValueRow(label: label, value: details.renewal.next.text)
             }
             ValueRow(label: "Category", value: details.category.name)
+            if let source = subscription.source { ValueRow(label: "Mailbox", value: source.mailbox) }
         }
     }
 

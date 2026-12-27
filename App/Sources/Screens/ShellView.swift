@@ -6,6 +6,8 @@ struct ShellView: View {
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection: Subscription.ID?
+    /// A screen shown instead of a Subscription.
+    @State private var screen: Screen?
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
 
@@ -22,6 +24,8 @@ struct ShellView: View {
             if isOneColumn { oneColumn } else { twoColumns }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: selection) { if selection != nil { screen = nil } }
+        .onChange(of: screen) { if screen != nil { selection = nil } }
         .menuHost()
         .dialogHost()
         .task { await library.reload() }
@@ -40,11 +44,13 @@ struct ShellView: View {
 
     private var twoColumns: some View {
         HStack(spacing: 0) {
-            SubscriptionListView(selection: $selection)
+            SubscriptionListView(selection: $selection, screen: $screen)
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
-            if let subscription {
+            if let screen {
+                screen.view(back: nil)
+            } else if let subscription {
                 SubscriptionDetailView(subscription: subscription, back: nil)
                     .id(subscription.id)
             } else {
@@ -58,22 +64,29 @@ struct ShellView: View {
 
     private var oneColumn: some View {
         ZStack {
-            SubscriptionListView(selection: $selection)
-                .accessibilityHidden(subscription != nil)
+            SubscriptionListView(selection: $selection, screen: $screen)
+                .accessibilityHidden(subscription != nil || screen != nil)
             if let subscription {
                 SubscriptionDetailView(subscription: subscription, back: { selection = nil })
                     .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
                     .transition(.move(edge: .trailing))
                     .simultaneousGesture(swipeBack)
             }
+            if let screen {
+                screen.view(back: { self.screen = nil })
+                    .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
+                    .transition(.move(edge: .trailing))
+                    .simultaneousGesture(swipeBack)
+            }
         }
         .animation(.easeOut(duration: 0.2), value: selection)
+        .animation(.easeOut(duration: 0.2), value: screen)
     }
 
     /// Stands in for the system's back gesture, which needs a navigation bar this design doesn't have.
     private var swipeBack: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { drag in
-            if drag.startLocation.x < 24, drag.translation.width > 80 { selection = nil }
+            if drag.startLocation.x < 24, drag.translation.width > 80 { (selection, screen) = (nil, nil) }
         }
     }
 

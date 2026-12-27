@@ -6,12 +6,20 @@ struct ThemeTextField: View {
     @Binding var text: String
     /// True for the field to type in as soon as it appears.
     var startsFocused = false
+    /// True for a password, which isn't shown.
+    var isSecret = false
     @FocusState private var isFocused: Bool
     @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.large)
-        TextField(label, text: $text, prompt: Text(""))
+        Group {
+            if isSecret {
+                SecureField(label, text: $text, prompt: Text(""))
+            } else {
+                TextField(label, text: $text, prompt: Text(""))
+            }
+        }
             .labelsHidden()
             .accessibilityLabel(label)
             .textFieldStyle(.plain)

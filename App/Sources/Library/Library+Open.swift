@@ -6,8 +6,29 @@ import SubsflowStorage
 extension Library {
     /// The library on the owner's own data.
     static func open() throws -> Library {
-        Library(core: Subsflow(reader: OnDeviceReceiptReader(), storage: try storage()))
+        #if DEBUG
+        if usesFakeGmail {
+            return Library(
+                core: Subsflow(
+                    reader: FakeReceiptReader(), storage: try storage(), connector: FakeGmailConnector(),
+                    secrets: InMemorySecrets()))
+        }
+        #endif
+        return Library(
+            core: Subsflow(
+                reader: reader(), storage: try storage(), connector: GmailConnector(), secrets: KeychainSecrets()))
     }
+
+    /// What reads Receipts. The only place that chooses it.
+    private static func reader() -> any ReceiptReader { OnDeviceReceiptReader() }
+
+    #if DEBUG
+    /// Made-up Mailboxes, never together with the owner's own data.
+    private static var usesFakeGmail: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["SUBSFLOW_FAKE_GMAIL"] != nil && environment["SUBSFLOW_STORE"] != nil
+    }
+    #endif
 
     private static func storage() throws -> any Storage {
         #if DEBUG
