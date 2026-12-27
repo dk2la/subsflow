@@ -122,4 +122,5 @@ nonisolated extension ThemeColor {
     static let controlSurface = ThemeColor(light: .white, dark: .alpha(.white, 0.11 * 0.32))
     static let controlSurfaceHover = ThemeColor(light: .alpha(.zinc100, 0.5), dark: .alpha(.white, 0.11 * 0.64))
     static let fieldSurface = ThemeColor(light: .zinc25, dark: .alpha(.white, 0.11 * 0.32))
+    static let switchThumbOff = ThemeColor(light: .zinc25, dark: .neutral400)
 }

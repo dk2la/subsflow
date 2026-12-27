@@ -5,8 +5,10 @@ import SubsflowStorage
 
 extension Library {
     /// The library on the owner's own data.
-    static func open() throws -> Library {
-        Library(core: Subsflow(reader: OnDeviceReceiptReader(), storage: try storage()))
+    /// - Parameter openLink: called with the link of a reminder the owner opens.
+    static func open(openLink: @escaping (URL) -> Void) throws -> Library {
+        let core = Subsflow(reader: OnDeviceReceiptReader(), storage: try storage())
+        return Library(core: core, reminders: .forThisDevice(core: core, openLink: openLink))
     }
 
     private static func storage() throws -> any Storage {

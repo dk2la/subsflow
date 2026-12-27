@@ -5,7 +5,8 @@ import SwiftUI
 struct ShellView: View {
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selection: Subscription.ID?
+    @Environment(LinkOpener.self) private var links
+    @State private var navigation = Navigation()
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
 
@@ -29,22 +30,30 @@ struct ShellView: View {
         .onReceive(
             NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)
         ) { _ in Task { await library.reload() } }
+        .onOpenURL(perform: navigation.open)
+        .onChange(of: links.pending, initial: true) { if let url = links.take() { navigation.open(url) } }
+        .environment(navigation)
+        .focusedSceneValue(navigation)
         .environment(\.isCompactLayout, width < Metrics.compactBreakpoint)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         #if os(macOS)
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 360, minHeight: 480)
         .background(WindowSetup())
+        // A link opens in a window that is already there, not in a new one.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         #endif
     }
 
     private var twoColumns: some View {
         HStack(spacing: 0) {
-            SubscriptionListView(selection: $selection)
+            SubscriptionListView(selection: $navigation.subscriptionID)
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
-            if let subscription {
+            if navigation.page == .settings {
+                SettingsView(back: nil)
+            } else if let subscription {
                 SubscriptionDetailView(subscription: subscription, back: nil)
                     .id(subscription.id)
             } else {
@@ -58,27 +67,37 @@ struct ShellView: View {
 
     private var oneColumn: some View {
         ZStack {
-            SubscriptionListView(selection: $selection)
-                .accessibilityHidden(subscription != nil)
-            if let subscription {
-                SubscriptionDetailView(subscription: subscription, back: { selection = nil })
-                    .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
-                    .transition(.move(edge: .trailing))
-                    .simultaneousGesture(swipeBack)
+            SubscriptionListView(selection: $navigation.subscriptionID)
+                .accessibilityHidden(navigation.page == .settings || subscription != nil)
+            if navigation.page == .settings {
+                pushed(SettingsView(back: back))
+            } else if let subscription {
+                // The id keeps an open dialog from carrying over to another Subscription.
+                pushed(SubscriptionDetailView(subscription: subscription, back: back)).id(subscription.id)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: selection)
+        .animation(.easeOut(duration: 0.2), value: navigation.page)
     }
+
+    /// A page on top of the list.
+    private func pushed(_ page: some View) -> some View {
+        page
+            .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
+            .transition(.move(edge: .trailing))
+            .simultaneousGesture(swipeBack)
+    }
+
+    private func back() { navigation.page = nil }
 
     /// Stands in for the system's back gesture, which needs a navigation bar this design doesn't have.
     private var swipeBack: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { drag in
-            if drag.startLocation.x < 24, drag.translation.width > 80 { selection = nil }
+            if drag.startLocation.x < 24, drag.translation.width > 80 { back() }
         }
     }
 
     private var subscription: Subscription? {
-        selection.flatMap { library.subscriptions[$0] }
+        navigation.subscriptionID.flatMap { library.subscriptions[$0] }
     }
 }
 

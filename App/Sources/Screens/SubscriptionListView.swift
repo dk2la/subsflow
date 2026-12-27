@@ -5,6 +5,7 @@ import SwiftUI
 struct SubscriptionListView: View {
     @Binding var selection: Subscription.ID?
     @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
     @State private var query = SubscriptionQuery()
     @State private var isAdding = false
 
@@ -16,6 +17,9 @@ struct SubscriptionListView: View {
                     .kerning(-0.35)
                     .foregroundStyle(ThemeColor.sidebarForeground)
                 Spacer(minLength: 0)
+                Button { navigation.page = .settings } label: { Icon(.settings) }
+                    .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                    .accessibilityLabel("Settings")
                 Button { isAdding = true } label: { Icon(.plus) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                     .accessibilityLabel("Add Subscription")
