@@ -45,3 +45,18 @@ private func gmailLink(mailbox: String, emailID: GmailMessageID) -> URL {
     link.fragment = "all/\(emailID.hex)"
     return link.url!
 }
+
+extension Receipt {
+    /// Receipts with the same id belong to one Finding.
+    var findingID: String { "\(serviceKey(item.service))|\(item.kind.rawValue)|\(mailbox)" }
+}
+
+/// The name without the details that vary between Receipts: case, accents, punctuation, a web ending and the
+/// legal form of the company.
+private func serviceKey(_ name: String) -> String {
+    var words = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        .split { !$0.isLetter && !$0.isNumber && $0 != "+" }.map(String.init)
+    let endings: Set = ["inc", "llc", "ltd", "limited", "gmbh", "bv", "pbc", "corp", "com"]
+    while words.count > 1, let last = words.last, endings.contains(last) { words.removeLast() }
+    return words.joined(separator: " ")
+}
