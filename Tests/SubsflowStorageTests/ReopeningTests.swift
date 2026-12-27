@@ -71,6 +71,16 @@ import Testing
         #expect(try await open().subscriptions()[id]?.state == state)
     }
 
+    @Test(arguments: [
+        CancellationLink.known, .removed, .own(WebLink("https://slate.example/cancel?plan=1#now")!),
+    ])
+    func aCancellationLinkIsStillThere(link: CancellationLink) async throws {
+        var details = slate
+        details.cancellationLink = link
+        let id = try await open().add(details).id
+        #expect(try await open().subscriptions()[id]?.details == details)
+    }
+
     @Test func chargesAreStillThereAndCountedOnce() async throws {
         let id = try await open().add(slate).id
         let first = try #require(try await open(on: "2027-04-20").charges().of(id).last)

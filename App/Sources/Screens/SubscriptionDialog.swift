@@ -113,6 +113,15 @@ struct SubscriptionDialog: View {
                     ThemeSelect(label: "Category", value: draft.category.name, entries: categoryEntries)
                 }
             }
+            LabeledField(label: "Cancellation link") {
+                ThemeTextField(label: "Cancellation link", text: $draft.cancellationLink)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                if let problem = draft.cancellationLinkProblem { ProblemText(text: problem) }
+            }
             if let problem { ProblemText(text: problem) }
         }
     }

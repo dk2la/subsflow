@@ -33,6 +33,7 @@ their suffixes change with each release. One CSS pixel is one point.
   gets: Trial `info`, Active `success`, Cancelled `warning`, Ended `mutedForeground`. A confirmed Charge is
   `success`, an expected one is muted and has a Confirm button. The totals above the search field are our own
   too, and use the sidebar's existing text styles. They cover everything, whichever Category is chosen.
+  Exporting is in the menu that adds things, because the list has no other general menu.
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
 - **Sync notice.** Own choice: below the list, only while the app isn't syncing.
