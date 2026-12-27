@@ -52,14 +52,14 @@ struct ConnectMailboxDialog: View {
             } else {
                 Group {
                     ConnectionChoice(kind: $kind)
+                    if let mailbox, isSwitching {
+                        NoteText(text: "Everything already found stays, and nothing is added twice.")
+                        OldAccessNote(connection: mailbox.connection)
+                    }
                     if mailbox == nil { addressField }
                     switch kind {
                     case .appPassword: passwordField
                     case .composio: keyField
-                    }
-                    if let mailbox, isSwitching {
-                        NoteText(text: "Everything already found stays, and nothing is added twice.")
-                        OldAccessNote(connection: mailbox.connection)
                     }
                 }
                 .disabled(phase != .editing)

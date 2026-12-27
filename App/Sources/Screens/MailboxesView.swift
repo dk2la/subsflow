@@ -101,6 +101,27 @@ private struct MailboxRow: View {
     @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            summary
+            if let problem {
+                ProblemText(text: problem.text)
+                if problem.needsOwner {
+                    HStack(spacing: 8) {
+                        Button(mailbox.kind.renewal) { connect(mailbox.kind) }
+                        Button("Switch…") { connect(mailbox.kind.other) }
+                            .accessibilityLabel(mailbox.kind.other.switching)
+                    }
+                    .buttonStyle(.theme(.outline, size: .small))
+                    .padding(.top, 4)
+                }
+            }
+        }
+        .padding(.horizontal, isCompact ? 12 : 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+    }
+
+    private var summary: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(mailbox.address)
@@ -112,18 +133,6 @@ private struct MailboxRow: View {
                     .textStyle(.extraSmall)
                     .monospacedDigit()
                     .foregroundStyle(ThemeColor.mutedForeground)
-                if let problem {
-                    ProblemText(text: problem.text)
-                    if problem.needsOwner {
-                        HStack(spacing: 8) {
-                            Button(mailbox.kind.renewal) { connect(mailbox.kind) }
-                            Button("Switch…") { connect(mailbox.kind.other) }
-                                .accessibilityLabel(mailbox.kind.other.switching)
-                        }
-                        .buttonStyle(.theme(.outline, size: .small))
-                        .padding(.top, 8)
-                    }
-                }
             }
             Spacer(minLength: 0)
             switch activity {
@@ -141,9 +150,6 @@ private struct MailboxRow: View {
                 .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                 .accessibilityLabel("More actions for \(mailbox.address)")
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 8)
-        .frame(minHeight: 52)
     }
 
     private var status: String {
