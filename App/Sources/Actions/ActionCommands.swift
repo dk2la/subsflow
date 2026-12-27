@@ -8,7 +8,9 @@ struct ActionCommands: Commands {
     var body: some Commands {
         CommandGroup(before: .newItem) { ActionItems(group: .add, workspace: workspace) }
         CommandMenu("Subscription") { ActionItems(group: .subscription, workspace: workspace) }
+        CommandMenu("Receipts") { ActionItems(group: .receipts, workspace: workspace) }
         CommandMenu("Go") { ActionItems(group: .goTo, workspace: workspace) }
+        CommandGroup(replacing: .appSettings) { ActionItem(action: .settings, workspace: workspace) }
         CommandGroup(before: .toolbar) {
             ActionItems(group: .view, workspace: workspace)
             Button("Command Menu") { workspace?.openCommandMenu() }
@@ -40,14 +42,24 @@ private struct ActionItems: View {
     let workspace: Workspace?
 
     var body: some View {
-        ForEach(AppAction.all(in: group).filter(\.isInMenus)) { action in
-            Button(action.title) { if let workspace { action.perform(workspace) } }
-                .keyboardShortcut(shortcut(action))
-                .disabled(workspace.map { $0.isPaused || !action.isAvailable($0) } ?? true)
+        // Settings has its usual place in the app's own menu.
+        ForEach(AppAction.all(in: group).filter { $0.isInMenus && $0.id != AppAction.settings.id }) { action in
+            ActionItem(action: action, workspace: workspace)
         }
     }
+}
 
-    private func shortcut(_ action: AppAction) -> KeyboardShortcut? {
+private struct ActionItem: View {
+    let action: AppAction
+    let workspace: Workspace?
+
+    var body: some View {
+        Button(action.title) { if let workspace { action.perform(workspace) } }
+            .keyboardShortcut(shortcut)
+            .disabled(workspace.map { $0.isPaused || !action.isAvailable($0) } ?? true)
+    }
+
+    private var shortcut: KeyboardShortcut? {
         action.hotkeys.first { $0.modifiers.contains(.command) && !$0.isTextEditing }
             .map { KeyboardShortcut(KeyEquivalent($0.key), modifiers: $0.modifiers) }
     }

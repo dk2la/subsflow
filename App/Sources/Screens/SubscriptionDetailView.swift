@@ -31,6 +31,9 @@ struct SubscriptionDetailView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     summary
                     detailRows
+                    SubscriptionReminderRows(subscription: subscription) { timing in
+                        workspace.attempt { try await library.setReminder(of: subscription.id, to: timing) }
+                    }
                     ChargeRows(charges: library.charges.of(subscription.id)) { id in
                         workspace.attempt { try await library.confirmCharge(id) }
                     }
@@ -70,6 +73,7 @@ struct SubscriptionDetailView: View {
                 ValueRow(label: label, value: details.renewal.next.text)
             }
             ValueRow(label: "Category", value: details.category.name)
+            if let source = subscription.source { ValueRow(label: "Mailbox", value: source.mailbox) }
         }
     }
 

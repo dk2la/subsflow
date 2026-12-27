@@ -20,6 +20,13 @@ final class StoredSubscription: SyncedRecord {
     var renewalDayOfMonth = 1
     var category = ""
     var state = SubscriptionState.active.rawValue
+    var remindersAreOff = false
+    /// Nil for the standard number of days, as is the next one.
+    var trialReminderDays: Int?
+    var renewalReminderDays: Int?
+    /// Both empty if the owner entered it by hand.
+    var sourceMailbox = ""
+    var sourceFinding = ""
 
     init(id: UUID) { self.id = id }
 
@@ -40,7 +47,10 @@ final class StoredSubscription: SyncedRecord {
                 renewal: RenewalSchedule(
                     every: RenewalInterval(intervalCount, unit), next: next, dayOfMonth: renewalDayOfMonth),
                 category: category),
-            state: state)
+            state: state,
+            reminders: ReminderChoices(
+                isOff: remindersAreOff, trialDays: trialReminderDays, renewalDays: renewalReminderDays),
+            source: ItemSource(storedMailbox: sourceMailbox, finding: sourceFinding))
     }
 
     func update(from subscription: Subscription) {
@@ -54,6 +64,11 @@ final class StoredSubscription: SyncedRecord {
         renewalDayOfMonth = details.renewal.dayOfMonth
         category = details.category.rawValue
         state = subscription.state.rawValue
+        remindersAreOff = subscription.reminders.isOff
+        trialReminderDays = subscription.reminders.trialDays
+        renewalReminderDays = subscription.reminders.renewalDays
+        sourceMailbox = subscription.source?.mailbox ?? ""
+        sourceFinding = subscription.source?.findingID ?? ""
     }
 }
 

@@ -71,6 +71,8 @@ public actor ComposioMailbox: Mailbox {
         return MIMEMessage(source.prefix(MIMEMessage.maximumBytes)).readableText
     }
 
+    public func checkAccess() async throws { try await checkAddress() }
+
     private static let unreadable = MailboxError.unexpectedResponse("Gmail sent an email in a form Subsflow can't read.")
 
     /// Makes sure, once, that the Google account behind the connection is this Mailbox. Otherwise its emails
@@ -96,16 +98,8 @@ public actor ComposioMailbox: Mailbox {
         guard case .found(let profile) = try await client.gmail("profile", account: accountID, as: Profile.self) else {
             return .refused
         }
-        return Self.normalized(profile.emailAddress) == Self.normalized(address)
+        return GmailAddress.canonical(profile.emailAddress) == GmailAddress.canonical(address)
             ? .matches : .differs(profile.emailAddress)
-    }
-
-    /// Google ignores dots in the name of a Gmail address, and `googlemail.com` is another name for `gmail.com`.
-    private static func normalized(_ address: String) -> String {
-        let address = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard let at = address.lastIndex(of: "@") else { return address }
-        guard ["gmail.com", "googlemail.com"].contains(address[address.index(after: at)...]) else { return address }
-        return address[..<at].replacing(".", with: "") + "@gmail.com"
     }
 
     static func wrongAddress(_ other: String, expected: String) -> MailboxError {

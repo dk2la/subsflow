@@ -14,8 +14,8 @@ struct HotkeyList: View {
                 groups(AppAction.Group.allCases)
             } else {
                 // Side by side, so that all of them usually fit without scrolling.
-                HStack(alignment: .top, spacing: 32) {
-                    VStack(alignment: .leading, spacing: 16) { groups([.add, .subscription, .goTo]) }
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 16) { groups([.add, .subscription, .receipts, .goTo]) }
                     VStack(alignment: .leading, spacing: 16) { groups([.view, .edit, .help]) }
                 }
             }
@@ -23,15 +23,19 @@ struct HotkeyList: View {
     }
 
     private func groups(_ groups: [AppAction.Group]) -> some View {
-        ForEach(groups, id: \.self) { group in
+        ForEach(groups.filter { !withHotkeys($0).isEmpty }, id: \.self) { group in
             VStack(alignment: .leading, spacing: 4) {
                 Text(group.title)
                     .textStyle(.extraSmall, .medium)
                     .foregroundStyle(ThemeColor.mutedForeground)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(AppAction.all(in: group).filter { !$0.hotkeys.isEmpty }) { row($0) }
+                ForEach(withHotkeys(group)) { row($0) }
             }
         }
+    }
+
+    private func withHotkeys(_ group: AppAction.Group) -> [AppAction] {
+        AppAction.all(in: group).filter { !$0.hotkeys.isEmpty }
     }
 
     private func row(_ action: AppAction) -> some View {
@@ -39,8 +43,7 @@ struct HotkeyList: View {
             Text(action.title.trimmingCharacters(in: ["…"]))
                 .textStyle(.small)
                 .foregroundStyle(ThemeColor.foreground)
-                .lineLimit(1)
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
             ForEach(action.hotkeys, id: \.self) { hotkey in
                 if hotkey != action.hotkeys.first {
                     Text("or").textStyle(.extraSmall).foregroundStyle(ThemeColor.mutedForeground)

@@ -36,11 +36,14 @@ import Testing
             properties == [
                 "StoredSubscription": sync.union([
                     "id", "name", "amount", "currency", "intervalCount", "intervalUnit", "nextRenewal",
-                    "renewalDayOfMonth", "category", "state",
+                    "renewalDayOfMonth", "category", "state", "remindersAreOff", "trialReminderDays",
+                    "renewalReminderDays", "sourceMailbox", "sourceFinding",
                 ]),
-                "StoredUsageBasedService": sync.union(["id", "name", "category"]),
+                "StoredUsageBasedService": sync.union(["id", "name", "category", "sourceMailbox", "sourceFinding"]),
                 "StoredCharge": sync.union(["id", "itemID", "day", "amount", "currency", "status"]),
                 "StoredScannedEmail": sync.union(["mailbox", "emailID", "outcome"]),
+                "StoredMailbox": sync.union(["address", "connection"]),
+                "StoredLastScan": sync.union(["address", "time"]),
             ])
     }
 
@@ -64,8 +67,9 @@ import Testing
     private func makeStoreFromBeforeSyncing(with id: UUID) throws {
         let current = NSManagedObjectModel.makeManagedObjectModel(for: SwiftDataStorage.models)!
         let model = current.copy() as! NSManagedObjectModel
+        model.entities.removeAll { ["StoredMailbox", "StoredLastScan"].contains($0.name) }
         for entity in model.entities {
-            entity.properties.removeAll { ["writer", "removed"].contains($0.name) }
+            entity.properties.removeAll { ["writer", "removed", "sourceMailbox", "sourceFinding"].contains($0.name) }
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)

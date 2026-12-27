@@ -1,6 +1,7 @@
 # Setting up and checking iCloud sync
 
-Without this setup the app works fully on one device and says that it isn't syncing.
+Without this setup the app works on one device and says that it isn't syncing. On the Mac it also can't connect a
+Mailbox, because the same signing gives it iCloud Keychain, where passwords are kept.
 
 ## Set up, once
 

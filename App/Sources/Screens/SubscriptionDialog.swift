@@ -4,8 +4,10 @@ import SwiftUI
 /// Adds a Subscription by hand, or edits one.
 struct SubscriptionDialog: View {
     private let title: String
+    private let message: String
     private let saveTitle: String
     private let isNew: Bool
+    private let startsFocused: Bool
     private let save: (SubscriptionDetails, SubscriptionState) async throws -> Void
     private let close: () -> Void
     @State private var draft: SubscriptionDraft
@@ -18,7 +20,8 @@ struct SubscriptionDialog: View {
         save: @escaping (SubscriptionDetails, SubscriptionState) async throws -> Void,
         close: @escaping () -> Void
     ) {
-        (title, saveTitle, isNew) = ("Add Subscription", "Add", true)
+        (title, saveTitle, isNew, startsFocused) = ("Add Subscription", "Add", true, true)
+        message = "Track something that renews, such as rent."
         _draft = State(initialValue: draft)
         (self.save, self.close) = (save, close)
     }
@@ -28,16 +31,28 @@ struct SubscriptionDialog: View {
         save: @escaping (SubscriptionDetails) async throws -> Void,
         close: @escaping () -> Void
     ) {
-        (title, saveTitle, isNew) = ("Edit Subscription", "Save", false)
+        (title, saveTitle, isNew, startsFocused) = ("Edit Subscription", "Save", false, false)
+        message = "Correct any of its details."
         _draft = State(initialValue: SubscriptionDraft(editing: subscription, today: today))
         self.save = { details, _ in try await save(details) }
         self.close = close
     }
 
+    init(
+        confirming finding: Finding, draft: SubscriptionDraft,
+        save: @escaping (SubscriptionDetails, SubscriptionState) async throws -> Void,
+        close: @escaping () -> Void
+    ) {
+        (title, saveTitle, isNew, startsFocused) = ("Confirm \(finding.service)", "Confirm", true, false)
+        message = "Found in \(finding.mailbox). Check the details before it is tracked."
+        _draft = State(initialValue: draft)
+        (self.save, self.close) = (save, close)
+    }
+
     var body: some View {
         ThemeDialog(
             title: title,
-            message: isNew ? "Track something that renews, such as rent." : "Correct any of its details.",
+            message: message,
             actions: [
                 DialogAction(title: "Cancel", perform: close),
                 DialogAction(
@@ -47,7 +62,7 @@ struct SubscriptionDialog: View {
             close: close
         ) {
             LabeledField(label: "Name") {
-                ThemeTextField(label: "Name", text: $draft.name, startsFocused: isNew)
+                ThemeTextField(label: "Name", text: $draft.name, startsFocused: startsFocused)
             }
             HStack(alignment: .top, spacing: 12) {
                 LabeledField(label: priceLabel) {
@@ -56,6 +71,7 @@ struct SubscriptionDialog: View {
                         .keyboardType(.decimalPad)
                         #endif
                     if let problem = draft.amountProblem { ProblemText(text: problem) }
+                    if draft.isPriceMissing { NotInReceiptText() }
                 }
                 LabeledField(label: "Currency") {
                     ThemeSelect(label: "Currency", value: draft.currency, entries: currencyEntries)
@@ -68,6 +84,7 @@ struct SubscriptionDialog: View {
                         .keyboardType(.numberPad)
                         #endif
                     if let problem = draft.intervalProblem { ProblemText(text: problem) }
+                    if draft.isIntervalMissing { NotInReceiptText() }
                 }
                 LabeledField(label: "Period") {
                     ThemeSelect(label: "Period", value: unitName(draft.intervalUnit), entries: unitEntries)
@@ -81,8 +98,15 @@ struct SubscriptionDialog: View {
             HStack(alignment: .top, spacing: 12) {
                 if let label = draft.state.dateLabel {
                     LabeledField(label: label) {
-                        ThemeDayField(label: label, day: $draft.nextRenewal)
-                        if let problem = draft.nextRenewalProblem { ProblemText(text: problem) }
+                        if draft.needsNextRenewal {
+                            Button("Choose a day") { draft.chooseNextRenewal() }
+                                .buttonStyle(.theme(.outline, fillsWidth: true))
+                                .accessibilityLabel("\(label), choose a day")
+                            NotInReceiptText()
+                        } else {
+                            ThemeDayField(label: label, day: $draft.nextRenewal)
+                            if let problem = draft.nextRenewalProblem { ProblemText(text: problem) }
+                        }
                     }
                 }
                 LabeledField(label: "Category") {
@@ -135,5 +159,14 @@ struct SubscriptionDialog: View {
         Category.allCases.map { category in
             .choice(category.name, isSelected: draft.category == category) { draft.category = category }
         }
+    }
+}
+
+/// Marks a detail that the owner has to fill in when confirming a Finding.
+private struct NotInReceiptText: View {
+    var body: some View {
+        Text("Not in the Receipt")
+            .textStyle(.extraSmall)
+            .foregroundStyle(ThemeColor.mutedForeground)
     }
 }

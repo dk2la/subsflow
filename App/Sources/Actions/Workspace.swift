@@ -6,13 +6,12 @@ import SwiftUI
 @Observable
 final class Workspace {
     let library: Library
+    let navigation: Navigation
     var query = SubscriptionQuery()
     /// True when the list and the detail take turns.
     var isOneColumn = false
     /// True while a menu or dialog is open, which then has the keyboard to itself.
     var isPaused = false
-    /// The Subscription or Usage-based Service shown in the detail.
-    private(set) var opened: UUID?
     /// The row the keyboard is on.
     private(set) var focused: UUID?
     /// Whether to show which row that is. Not needed after a click.
@@ -22,6 +21,8 @@ final class Workspace {
     private(set) var dialog: PresentedDialog?
     /// Changes each time the search field should take the keyboard.
     private(set) var searchRequest = 0
+    /// The entry of the review list the keyboard is on, by its `reviewID`.
+    private(set) var focusedEntry: String?
     private var marked: Set<Subscription.ID> = []
 
     struct PresentedDialog {
@@ -30,9 +31,24 @@ final class Workspace {
         let content: () -> AnyView
     }
 
-    init(library: Library) { self.library = library }
+    init(library: Library, navigation: Navigation) { (self.library, self.navigation) = (library, navigation) }
 
     // MARK: What actions work on
+
+    /// The Subscription or Usage-based Service shown in the detail.
+    var opened: UUID? { navigation.itemID }
+
+    /// Whether anything is shown beside the list, or on top of it in one column. An item may be gone by now.
+    var isShowingPage: Bool {
+        guard case .item(let id) = navigation.page else { return navigation.page != nil }
+        return library.subscriptions[id] != nil || library.usageBasedServices[id] != nil
+    }
+
+    /// Whether the keyboard moves through the review list and not through the list of Subscriptions.
+    var isReviewing: Bool { navigation.screen == .review }
+
+    /// Whether the keyboard moves through the list of Subscriptions.
+    var isListInUse: Bool { !isListHidden && !isReviewing }
 
     var visibleSubscriptions: [Subscription] { library.subscriptions.matching(query) }
 
@@ -49,7 +65,7 @@ final class Workspace {
     /// The Subscriptions an action applies to: the selection, or else the one the keyboard is on, or else the one that
     /// is open.
     var targets: [Subscription] {
-        let selected = isListHidden ? [] : selected
+        let selected = isListInUse ? selected : []
         return selected.isEmpty ? pointedAt.flatMap { library.subscriptions[$0] }.map { [$0] } ?? [] : selected
     }
 
@@ -68,31 +84,41 @@ final class Workspace {
     var peeked: UUID? { isPeeking ? focused : nil }
 
     /// Whether there is a list with a row in it that the keyboard is on.
-    var isOnRow: Bool { focused != nil && !isListHidden }
+    var isOnRow: Bool { focused != nil && isListInUse }
+
+    /// The row to mark as the one the keyboard is on.
+    var highlighted: UUID? { showsFocus && isListInUse ? focused : nil }
 
     /// Whether that row is a Subscription, which can be selected.
     var isOnSubscription: Bool { isOnRow && focused.flatMap { library.subscriptions[$0] } != nil }
 
-    /// True when the detail covers the list.
-    var isListHidden: Bool { isOneColumn && opened != nil }
+    /// True when something covers the list.
+    var isListHidden: Bool { isOneColumn && isShowingPage }
 
-    private var pointedAt: UUID? { isListHidden ? opened : focused ?? opened }
+    private var pointedAt: UUID? { isListInUse ? focused ?? opened : opened }
 
     // MARK: Moving around
 
     func open(_ id: UUID, showsFocus: Bool = false) {
         endTextEditing()
-        (opened, focused, isPeeking) = (id, id, false)
+        (navigation.itemID, focused, isPeeking) = (id, id, false)
         self.showsFocus = showsFocus
     }
 
-    func closeDetail() { opened = nil }
+    /// Follows a page that was opened in any way, such as from a link or the sidebar.
+    func pageChanged() {
+        isPeeking = false
+        if let opened, focused != opened { (focused, showsFocus) = (opened, false) }
+        if isReviewing { (marked, focusedEntry) = ([], nil) }
+    }
 
     /// Moves to another row. `extending` also selects the Subscriptions passed, or deselects them on the way back.
     func move(by step: Int, extending: Bool = false) {
         endTextEditing()
+        if isReviewing { return moveInReview(by: step) }
         let rows = rows
         guard let current = isListHidden ? opened : focused, let index = rows.firstIndex(of: current) else {
+            if isListHidden { return }
             focused = step > 0 ? rows.first : rows.last
             showsFocus = true
             return
@@ -103,11 +129,14 @@ final class Workspace {
             mark(next)
         }
         (focused, showsFocus) = (next, true)
-        if isListHidden { opened = next }
+        if isListHidden { navigation.itemID = next }
     }
 
     /// Goes from the search field to the first row it found.
-    func focusFirst() { (focused, showsFocus) = (rows.first, true) }
+    func focusFirst() {
+        if isReviewing { navigation.page = nil }
+        (focused, showsFocus) = (rows.first, true)
+    }
 
     private func mark(_ id: UUID) {
         if library.subscriptions[id] != nil { marked.insert(id) }
@@ -124,18 +153,18 @@ final class Workspace {
 
     func setPeeking(_ peeking: Bool) { isPeeking = peeking && isOnRow }
 
-    var canGoBack: Bool { isPeeking || !marked.isEmpty || opened != nil || !query.search.isEmpty }
+    var canGoBack: Bool { isPeeking || !marked.isEmpty || isShowingPage || !query.search.isEmpty }
 
     /// Leaves one thing at a time, the most temporary first.
     func goBack() {
         if isPeeking {
             isPeeking = false
         } else if isListHidden {
-            opened = nil
+            navigation.page = nil
         } else if !marked.isEmpty {
             marked = []
-        } else if opened != nil {
-            opened = nil
+        } else if isShowingPage {
+            navigation.page = nil
         } else {
             query.search = ""
         }
@@ -146,12 +175,17 @@ final class Workspace {
         endTextEditing()
         (query.category, query.search) = (category, "")
         isPeeking = false
-        if isOneColumn { opened = nil }
+        if isOneColumn || opened == nil { navigation.page = nil }
+    }
+
+    func go(to page: Navigation.Page) {
+        endTextEditing()
+        navigation.page = page
     }
 
     func search() {
         isPeeking = false
-        if isOneColumn { opened = nil }
+        if isOneColumn { navigation.page = nil }
         searchRequest += 1
     }
 
@@ -160,6 +194,37 @@ final class Workspace {
         let rows = Set(rows)
         marked.formIntersection(rows)
         if let focused, !rows.contains(focused) { (self.focused, isPeeking) = (nil, false) }
+    }
+
+    // MARK: The review list
+
+    /// Everything in the review list, in order: the Findings, then the Receipts that couldn't be read.
+    var reviewRows: [String] {
+        library.scans.findings.map(\.reviewID) + library.scans.unreadable.map(\.reviewID)
+    }
+
+    /// The Finding the keyboard is on, if it is on one.
+    var focusedFinding: Finding? {
+        isReviewing ? library.scans.findings.first { $0.reviewID == focusedEntry } : nil
+    }
+
+    /// The Receipt that couldn't be read that the keyboard is on, if it is on one.
+    var focusedUnreadable: UnreadableReceipt? {
+        isReviewing ? library.scans.unreadable.first { $0.reviewID == focusedEntry } : nil
+    }
+
+    private func moveInReview(by step: Int) {
+        let rows = reviewRows
+        let index = focusedEntry.flatMap(rows.firstIndex)
+        focusedEntry = index.map { rows[min(max($0 + step, 0), rows.count - 1)] } ?? (step > 0 ? rows.first : rows.last)
+    }
+
+    /// Goes to the next entry once the one the keyboard is on has been dealt with.
+    func reviewRowsChanged(from old: [String]) {
+        let rows = reviewRows
+        guard let focusedEntry, !rows.contains(focusedEntry) else { return }
+        let index = old.firstIndex(of: focusedEntry) ?? 0
+        self.focusedEntry = rows.isEmpty ? nil : rows[min(index, rows.count - 1)]
     }
 
     // MARK: Dialogs
@@ -182,6 +247,14 @@ final class Workspace {
             }
         }
     }
+}
+
+extension Finding {
+    var reviewID: String { "finding \(id)" }
+}
+
+extension UnreadableReceipt {
+    var reviewID: String { "unreadable \(link)" }
 }
 
 private struct ProblemDialog: View {

@@ -5,12 +5,15 @@ import SwiftUI
 struct ShellView: View {
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(Navigation.self) private var navigation
     @State private var workspace: Workspace
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
 
-    init(library: Library) { _workspace = State(initialValue: Workspace(library: library)) }
+    init(library: Library, navigation: Navigation) {
+        _workspace = State(initialValue: Workspace(library: library, navigation: navigation))
+    }
 
     private var isOneColumn: Bool {
         #if os(iOS)
@@ -39,6 +42,7 @@ struct ShellView: View {
         .environment(workspace)
         .focusedSceneValue(workspace)
         .onChange(of: isOneColumn, initial: true) { workspace.isOneColumn = isOneColumn }
+        .onChange(of: navigation.page, initial: true) { workspace.pageChanged() }
         .task { await library.reload() }
         .onChange(of: scenePhase) { if scenePhase == .active { Task { await library.reload() } } }
         .onReceive(
@@ -60,8 +64,12 @@ struct ShellView: View {
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
-            if hasSelection {
-                detail(of: workspace.opened, back: nil).id(workspace.opened)
+            if navigation.page == .settings {
+                SettingsView(back: nil)
+            } else if let screen = navigation.screen {
+                screen.view(back: nil)
+            } else if workspace.isShowingPage {
+                detail(of: navigation.itemID, back: nil).id(navigation.itemID)
             } else {
                 Text("Select a Subscription or Usage-based Service")
                     .textStyle(.small)
@@ -74,21 +82,33 @@ struct ShellView: View {
     private var oneColumn: some View {
         ZStack {
             SubscriptionListView()
-                .accessibilityHidden(hasSelection)
-            if hasSelection {
-                detail(of: workspace.opened, back: { workspace.closeDetail() })
-                    .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
-                    .transition(.move(edge: .trailing))
-                    .simultaneousGesture(swipeBack)
+                .accessibilityHidden(workspace.isShowingPage)
+            if navigation.page == .settings {
+                pushed(SettingsView(back: back))
+            } else if let screen = navigation.screen {
+                pushed(screen.view(back: back))
+            } else if workspace.isShowingPage {
+                // The id keeps an open menu from carrying over to another item.
+                pushed(detail(of: navigation.itemID, back: back)).id(navigation.itemID)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: workspace.opened != nil)
+        .animation(.easeOut(duration: 0.2), value: navigation.page)
     }
+
+    /// A page on top of the list.
+    private func pushed(_ page: some View) -> some View {
+        page
+            .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
+            .transition(.move(edge: .trailing))
+            .simultaneousGesture(swipeBack)
+    }
+
+    private func back() { navigation.page = nil }
 
     /// Stands in for the system's back gesture, which needs a navigation bar this design doesn't have.
     private var swipeBack: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { drag in
-            if drag.startLocation.x < 24, drag.translation.width > 80 { workspace.closeDetail() }
+            if drag.startLocation.x < 24, drag.translation.width > 80 { back() }
         }
     }
 
@@ -98,10 +118,6 @@ struct ShellView: View {
         } else if let service = id.flatMap({ library.usageBasedServices[$0] }) {
             UsageBasedServiceDetailView(service: service, back: back)
         }
-    }
-
-    private var hasSelection: Bool {
-        workspace.opened.map { library.subscriptions[$0] != nil || library.usageBasedServices[$0] != nil } ?? false
     }
 
     /// Shows what the keyboard is on over the window, while the list keeps the keyboard.

@@ -4,12 +4,14 @@ import SwiftUI
 /// The sidebar: totals, search, Categories, and the Subscriptions and Usage-based Services in the chosen one.
 struct SubscriptionListView: View {
     @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
     @Environment(Workspace.self) private var workspace
 
     private var query: SubscriptionQuery { workspace.query }
 
     var body: some View {
         @Bindable var workspace = workspace
+        @Bindable var navigation = navigation
         VStack(spacing: 0) {
             TopBar(isLeading: true) {
                 Text("Subsflow")
@@ -17,6 +19,9 @@ struct SubscriptionListView: View {
                     .kerning(-0.35)
                     .foregroundStyle(ThemeColor.sidebarForeground)
                 Spacer(minLength: 0)
+                Button { navigation.page = .settings } label: { Icon(.settings) }
+                    .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                    .accessibilityLabel("Settings")
                 ThemeMenu(entries: addEntries) { Icon(.plus) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                     .accessibilityLabel("Add")
@@ -29,6 +34,7 @@ struct SubscriptionListView: View {
                             prompt: "Search", text: $workspace.query.search, focusRequest: workspace.searchRequest
                         ) { workspace.focusFirst() }
                         .id(searchField)
+                        ScreenRows(screen: $navigation.screen).padding(.top, 8)
                         categories.padding(.top, 8)
                         listHeader
                         list
@@ -38,8 +44,8 @@ struct SubscriptionListView: View {
                     .padding(.bottom, Metrics.sidebarInset)
                 }
                 .scrollIndicators(.never)
-                .onChange(of: workspace.focused) { _, focused in
-                    if let focused, workspace.showsFocus { scroll.scrollTo(focused) }
+                .onChange(of: workspace.highlighted) { _, highlighted in
+                    if let highlighted { scroll.scrollTo(highlighted) }
                 }
                 .onChange(of: workspace.peeked) { _, peeked in
                     // In one column the preview covers the lower part of the list.
@@ -137,7 +143,7 @@ struct SubscriptionListView: View {
             ForEach(subscriptions) { subscription in
                 SubscriptionRow(
                     subscription: subscription, today: library.today, isCurrent: workspace.opened == subscription.id,
-                    isFocused: workspace.showsFocus && workspace.focused == subscription.id,
+                    isFocused: workspace.highlighted == subscription.id,
                     isSelected: selected.contains(subscription.id)
                 ) { workspace.open(subscription.id) }
             }
@@ -156,7 +162,7 @@ struct SubscriptionListView: View {
                     UsageBasedServiceRow(
                         service: service, spent: library.spentThisMonth(on: [service]),
                         isCurrent: workspace.opened == service.id,
-                        isFocused: workspace.showsFocus && workspace.focused == service.id
+                        isFocused: workspace.highlighted == service.id
                     ) { workspace.open(service.id) }
                 }
             }

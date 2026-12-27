@@ -2,21 +2,28 @@ import Foundation
 
 /// The core of the app: all behaviour, behind one interface.
 public struct Subsflow: Sendable {
-    private let reader: any ReceiptReader
+    let reader: any ReceiptReader
     let storage: any Storage
+    let connector: any MailboxConnector
+    let secrets: any SecretStorage
     let now: @Sendable () -> Date
     let timeZone: @Sendable () -> TimeZone
     let history = UndoHistory()
 
     /// - Parameters:
+    ///   - connector: opens the Mailboxes the owner connects.
+    ///   - secrets: keeps their passwords and keys.
     ///   - now: the clock.
     ///   - timeZone: where the owner is, which decides what day it is.
     public init(
-        reader: any ReceiptReader, storage: any Storage, now: @escaping @Sendable () -> Date = { Date() },
+        reader: any ReceiptReader, storage: any Storage, connector: any MailboxConnector = NoConnector(),
+        secrets: any SecretStorage = InMemorySecrets(), now: @escaping @Sendable () -> Date = { Date() },
         timeZone: @escaping @Sendable () -> TimeZone = { .current }
     ) {
         self.reader = reader
         self.storage = storage
+        self.connector = connector
+        self.secrets = secrets
         self.now = now
         self.timeZone = timeZone
     }
@@ -31,7 +38,7 @@ public struct Subsflow: Sendable {
         _ mailbox: any Mailbox, _ range: ScanRange, onProgress: @Sendable (ScanProgress) -> Void = { _ in }
     ) async throws -> ScanReport {
         try await reader.checkReady()
-        let address = mailbox.address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let address = GmailAddress.trimmed(mailbox.address)
         let interval = range.interval(now: now())
 
         var seen = Set<GmailMessageID>()
@@ -83,13 +90,17 @@ public struct Subsflow: Sendable {
     }
 
     /// What the Receipts read so far point to, by service name. The same service in two Mailboxes is two
-    /// Findings, and so are a Subscription and a Usage-based Service from one company.
+    /// Findings, and so are a Subscription and a Usage-based Service from one company. Confirmed ones are left
+    /// out.
     public func findings() async throws -> [Finding] {
         let receipts = try await storage.scannedEmails().flatMap { email -> [Receipt] in
             guard case .receipts(let receipts) = email.outcome else { return [] }
             return receipts
         }
-        return Dictionary(grouping: receipts, by: \.findingID)
+        let confirmed = Set(
+            try await storage.subscriptions().compactMap(\.source?.findingID)
+                + storage.usageBasedServices().compactMap(\.source?.findingID))
+        return Dictionary(grouping: receipts.filter { !confirmed.contains($0.findingID) }, by: \.findingID)
             .map { Finding(id: $0, receipts: $1.sorted { ($0.date, $0.emailID.value) > ($1.date, $1.emailID.value) }) }
             .sorted { $0.id < $1.id }
     }

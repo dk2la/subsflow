@@ -8,6 +8,8 @@ public struct UndoableChange: Hashable, Sendable {
         case changedState
         case addedCharge
         case confirmedCharge
+        case changedReminder
+        case confirmedFinding
     }
 
     public var kind: Kind
@@ -116,7 +118,7 @@ extension Subsflow {
         if missing > 0, missing == items.count { throw SubscriptionError.notFound }
     }
 
-    /// Puts back the details as they were, and the state and Charges if the change affected them. Renewals that have
+    /// Puts back the details as they were, and the state, Charges and reminders if the change affected them. Renewals that have
     /// passed since are then accounted for as if the change had never been made.
     private func takeBack(_ change: SubscriptionChange) async throws {
         let today = today
@@ -132,6 +134,7 @@ extension Subsflow {
                 (details.price, details.renewal) = ($0.details.price, $0.details.renewal)
             }
             $0.details = details
+            if change.before.reminders != change.after.reminders { $0.reminders = change.before.reminders }
             return $0.catchUp(to: today)
         }
         guard found else { throw SubscriptionError.notFound }

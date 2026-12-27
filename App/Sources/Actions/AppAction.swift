@@ -6,12 +6,13 @@ import SwiftUI
 struct AppAction: Identifiable {
     /// Where it is listed in the command menu, the hotkey list and the menu bar.
     enum Group: CaseIterable {
-        case add, subscription, goTo, view, edit, help
+        case add, subscription, receipts, goTo, view, edit, help
 
         var title: String {
             switch self {
             case .add: "Add"
             case .subscription: "Subscription"
+            case .receipts: "Receipts"
             case .goTo: "Go to"
             case .view: "View"
             case .edit: "Edit"
@@ -40,7 +41,8 @@ struct AppAction: Identifiable {
 extension AppAction {
     /// Every action. A feature lists its own in one array and adds that array here.
     static let all: [AppAction] = {
-        let actions = subscriptionActions + usageBasedServiceActions + goToActions + viewActions + generalActions
+        let actions =
+            subscriptionActions + usageBasedServiceActions + receiptActions + goToActions + viewActions + generalActions
         assert(Set(actions.map(\.id)).count == actions.count, "Two actions have the same title.")
         let hotkeys = actions.flatMap(\.hotkeys)
         assert(Set(hotkeys).count == hotkeys.count, "Two actions have the same hotkey.")

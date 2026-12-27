@@ -8,9 +8,13 @@ extension AppAction {
         },
         AppAction(
             title: "Open", group: .subscription, icon: .layers, hotkeys: [.special(.return)],
-            isAvailable: { $0.focused != nil && $0.focused != $0.opened }
+            isAvailable: { $0.isReviewing ? $0.focusedEntry != nil : $0.isOnRow && $0.focused != $0.opened }
         ) { workspace in
-            if let focused = workspace.focused { workspace.open(focused, showsFocus: true) }
+            if workspace.isReviewing {
+                workspace.openFocusedEntry()
+            } else if let focused = workspace.focused {
+                workspace.open(focused, showsFocus: true)
+            }
         },
         AppAction(
             title: "Peek", group: .subscription, icon: .eye, hotkeys: [.special(.space)],
@@ -35,7 +39,7 @@ extension AppAction {
         ) { $0.toggleSelected() },
         AppAction(
             title: "Select all", group: .subscription, icon: .select, hotkeys: [.key("a", .command)],
-            isAvailable: { !$0.visibleSubscriptions.isEmpty && !$0.isListHidden }
+            isAvailable: { !$0.visibleSubscriptions.isEmpty && $0.isListInUse }
         ) { $0.selectAll() },
     ]
 }

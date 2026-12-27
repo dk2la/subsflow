@@ -208,6 +208,45 @@ import Testing
         #expect(try await core.charges().of(id).isEmpty)
     }
 
+    // MARK: Reminders
+
+    @Test func aChangedReminderCanBeUndone() async throws {
+        let id = try await core.add(.sample()).id
+        try await core.setReminder(of: id, to: .daysBefore(3))
+        try await core.setReminder(of: id, to: .off)
+
+        #expect(try await core.undo() == UndoableChange(.changedReminder, [id]))
+        #expect(try await current(id).reminderTiming == .daysBefore(3))
+        #expect(try await core.undo() == UndoableChange(.changedReminder, [id]))
+        #expect(try await current(id).reminderTiming == .standard)
+    }
+
+    @Test func undoingAChangedReminderLeavesTheRenewalsAlone() async throws {
+        let id = try await core.add(.sample(next: "2027-01-31")).id
+        try await core.setReminder(of: id, to: .daysBefore(3))
+        clock.set("2027-02-05")
+
+        try await core.undo()
+
+        #expect(try await current(id).details.renewal.next == .on("2027-02-28"))
+        #expect(try await core.charges().of(id).count == 1)
+    }
+
+    /// Such as one that was made on another device in between.
+    @Test func undoingAnEditKeepsTheReminder() async throws {
+        let storage = InMemoryStorage()
+        let core = clock.core(storage)
+        let id = try await core.add(.sample("Rent")).id
+        try await core.edit(id, .sample("Flat"))
+        try await clock.core(storage).setReminder(of: id, to: .daysBefore(3))
+
+        try await core.undo()
+
+        let subscription = try #require(try await core.subscriptions()[id])
+        #expect(subscription.details.name == "Rent")
+        #expect(subscription.reminderTiming == .daysBefore(3))
+    }
+
     // MARK: Usage-based Services
 
     @Test func aUsageBasedServiceAndItsChargesCanBeUndone() async throws {

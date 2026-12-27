@@ -77,6 +77,24 @@ import Testing
         #expect(try await open(on: "2027-02-05").charges().of(id).map(\.amount) == [Money(850, "EUR")])
     }
 
+    /// What was deleted has the same ids as what the Finding makes the next time.
+    @Test func aFindingCanBeConfirmedAgainAfterUndoing() async throws {
+        let core = try open()
+        try await core.scan(OneEmail(), .last(days: 100))
+        let finding = try #require(try await core.findings().first)
+        let confirmed = try await core.confirm(finding.id, as: rent(next: "2027-01-31"))
+        let charges = try await core.charges().of(confirmed.id)
+        #expect(charges.count == 1)
+
+        try await core.undo()
+        #expect(try await open().findings() == [finding])
+        #expect(try await open().charges().of(confirmed.id).isEmpty)
+
+        try await core.confirm(finding.id, as: rent(next: "2027-01-31"))
+        #expect(try await open().subscriptions()[confirmed.id] == confirmed)
+        #expect(try await open().charges().of(confirmed.id) == charges)
+    }
+
     @Test func anUndoneConfirmationIsExpectedAgain() async throws {
         let core = try open()
         let id = try await core.add(rent(next: "2026-12-31")).id

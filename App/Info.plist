@@ -8,6 +8,19 @@
 		<string>Inter-Medium.ttf</string>
 		<string>Inter-SemiBold.ttf</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>subsflow</string>
+			</array>
+		</dict>
+	</array>
 	<key>ATSApplicationFontsPath</key>
 	<string>.</string>
 	<key>SubsflowICloudContainer</key>

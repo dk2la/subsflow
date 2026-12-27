@@ -124,4 +124,5 @@ nonisolated extension ThemeColor {
     /// The background of one key of a hotkey.
     static let keyCap = ThemeColor(light: .alpha(.zinc900, 0.07), dark: .alpha(.neutral100, 0.07))
     static let fieldSurface = ThemeColor(light: .zinc25, dark: .alpha(.white, 0.11 * 0.32))
+    static let switchThumbOff = ThemeColor(light: .zinc25, dark: .neutral400)
 }
