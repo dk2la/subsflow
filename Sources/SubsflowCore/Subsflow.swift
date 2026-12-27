@@ -6,24 +6,33 @@ public struct Subsflow: Sendable {
     let storage: any Storage
     let connector: any MailboxConnector
     let secrets: any SecretStorage
+    let openRouter: any OpenRouterService
+    let readingSettingsStorage: any ReadingSettingsStorage
     let now: @Sendable () -> Date
     let timeZone: @Sendable () -> TimeZone
     let history = UndoHistory()
 
     /// - Parameters:
+    ///   - reader: reads Receipts, unless the owner chooses OpenRouter.
     ///   - connector: opens the Mailboxes the owner connects.
     ///   - secrets: keeps their passwords and keys.
+    ///   - openRouter: used only as far as the owner allows.
+    ///   - readingSettings: keeps what the owner chose on this device.
     ///   - now: the clock.
     ///   - timeZone: where the owner is, which decides what day it is.
     public init(
         reader: any ReceiptReader, storage: any Storage, connector: any MailboxConnector = NoConnector(),
-        secrets: any SecretStorage = InMemorySecrets(), now: @escaping @Sendable () -> Date = { Date() },
+        secrets: any SecretStorage = InMemorySecrets(), openRouter: any OpenRouterService = NoOpenRouter(),
+        readingSettings: any ReadingSettingsStorage = InMemoryReadingSettings(),
+        now: @escaping @Sendable () -> Date = { Date() },
         timeZone: @escaping @Sendable () -> TimeZone = { .current }
     ) {
         self.reader = reader
         self.storage = storage
         self.connector = connector
         self.secrets = secrets
+        self.openRouter = openRouter
+        readingSettingsStorage = readingSettings
         self.now = now
         self.timeZone = timeZone
     }
@@ -37,7 +46,8 @@ public struct Subsflow: Sendable {
     public func scan(
         _ mailbox: any Mailbox, _ range: ScanRange, onProgress: @Sendable (ScanProgress) -> Void = { _ in }
     ) async throws -> ScanReport {
-        try await reader.checkReady()
+        var reading = EmailReading(self)
+        try await reading.checkReady()
         let address = GmailAddress.trimmed(mailbox.address)
         let interval = range.interval(now: now())
 
@@ -55,35 +65,27 @@ public struct Subsflow: Sendable {
                 report.alreadyScanned += 1
                 continue
             }
-            let verdict = ReceiptFilter.verdict(on: header)
-            guard verdict != .other else {
+            guard ReceiptFilter.verdict(on: header) != .other else {
                 report.rejected.append(header)
                 continue
             }
             guard let text = try await mailbox.text(of: header.id) else { continue }
-            guard verdict == .receipt || ReceiptFilter.mentionsAmount(text) else {
+            guard let email = LikelyReceipt(header, text: text) else {
                 report.rejected.append(header)
                 continue
             }
 
-            let outcome: ScannedEmail.Outcome
-            switch try await reader.read(Email(header: header, text: text)) {
-            case .items(let items):
-                let receipts = items.filter { $0.kind != .oneTime }.map {
-                    Receipt(mailbox: address, emailID: header.id, date: $0.date ?? header.date, item: $0)
-                }
-                report.receipts += receipts
-                report.oneTimePayments += items.count - receipts.count
+            let result = try await reading.read(email)
+            let scanned = ScannedEmail(result, of: header, in: address)
+            if case .items(let items) = result {
+                report.oneTimePayments += items.count { $0.kind == .oneTime }
                 if items.isEmpty { report.notReceipts.append(header) }
-                outcome = .receipts(receipts)
-            case .couldNotRead(let reason):
-                let unreadable = UnreadableReceipt(
-                    mailbox: address, emailID: header.id, date: header.date, sender: header.sender,
-                    subject: header.subject, reason: reason)
-                report.unreadable.append(unreadable)
-                outcome = .unreadable(unreadable)
             }
-            try await storage.save(ScannedEmail(mailbox: address, emailID: header.id, outcome: outcome))
+            switch scanned.outcome {
+            case .receipts(let receipts): report.receipts += receipts
+            case .unreadable(let receipt): report.unreadable.append(receipt)
+            }
+            try await storage.save(scanned)
         }
         onProgress(ScanProgress(done: headers.count, total: headers.count))
         return report

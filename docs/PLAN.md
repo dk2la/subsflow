@@ -33,6 +33,8 @@ You choose in settings:
 
 Receipts the on-device model can't read go to the review list, with a button to send that one email to OpenRouter. An optional setting, off by default, sends them automatically.
 
+The key is shared by all your devices. The reader, the model and the automatic setting are chosen on each device, because each one decides whether email may leave it, and some have no on-device model. Only providers that don't store data are used, which rules out some models.
+
 ### Reviewing what was found
 - New finds wait for you to confirm, edit or dismiss them. A dismissed one comes back only if the same service sends a new receipt.
 - Receipts for subscriptions you already confirmed update them automatically. Price changes are flagged.

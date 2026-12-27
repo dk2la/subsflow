@@ -21,6 +21,12 @@ extension AppAction {
             if let finding = workspace.focusedFinding { workspace.confirm(finding) }
         },
         AppAction(
+            title: "Send this email to OpenRouter", group: .receipts, icon: .sparkles,
+            isAvailable: { $0.sendableReceipt != nil }
+        ) { workspace in
+            if let receipt = workspace.sendableReceipt { workspace.library.openRouter.send(receipt) }
+        },
+        AppAction(
             title: "Open the original email", group: .receipts, icon: .externalLink,
             isAvailable: { $0.focusedEmail != nil }
         ) { $0.openEmail() },
@@ -28,6 +34,10 @@ extension AppAction {
 }
 
 extension Workspace {
+    fileprivate var sendableReceipt: UnreadableReceipt? {
+        focusedUnreadable.flatMap { library.openRouter.sending.contains($0.link) ? nil : $0 }
+    }
+
     fileprivate var idleMailboxes: [ConnectedMailbox] {
         library.scans.mailboxes.filter { library.scans.activity[$0.id] == nil }
     }
