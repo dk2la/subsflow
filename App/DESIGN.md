@@ -71,7 +71,7 @@ with its own array, and one more name in `AppAction.all`:
 
 ```swift
 AppAction(
-    title: "Dismiss Finding", group: .receipts, icon: .close, hotkeys: [.key("d")],
+    title: "Dismiss", group: .receipts, icon: .close, hotkeys: [.key("d")],
     isAvailable: { $0.focusedFinding != nil }
 ) { workspace in
     if let finding = workspace.focusedFinding { workspace.attempt { try await … } }
@@ -113,7 +113,7 @@ Linear isn't installed here, so its `?` list has not been checked. This is what 
 - **Only on KeyCombiner, a third-party list:** `Enter`, `Space`, `Esc` to go back, `E`, `S`, `G` `S`, `G` `E` and
   `G` `M` (Linear's "my issues", here Mailboxes).
 - **Not found:** `?`.
-- **Own choices:** `G` with `N`, `W`, `T` or `H`.
+- **Own choices:** `G` with `N`, `W`, `T` or `H`, and `D` to dismiss what the keyboard is on in the review list.
 
 ## Opening a Subscription from outside a window
 

@@ -24,7 +24,7 @@ final class Scans {
     @ObservationIgnored var changed: () async -> Void = {}
     @ObservationIgnored private var tasks: [ConnectedMailbox.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastTask: Task<Void, Never>?
-    @ObservationIgnored private var core: Subsflow
+    @ObservationIgnored private(set) var core: Subsflow
 
     init(core: Subsflow) { self.core = core }
 
@@ -109,8 +109,9 @@ final class Scans {
         await changed()
     }
 
-    func confirm(_ id: Finding.ID, as details: UsageBasedServiceDetails) async throws {
-        try await core.confirm(id, as: details)
+    /// - Parameter amount: what the newest Receipt is for. Nil if it doesn't say.
+    func confirm(_ id: Finding.ID, as details: UsageBasedServiceDetails, amount: Money?) async throws {
+        try await core.confirm(id, as: details, amount: amount)
         await changed()
     }
 }

@@ -21,6 +21,18 @@ extension AppAction {
             if let finding = workspace.focusedFinding { workspace.confirm(finding) }
         },
         AppAction(
+            title: "Fill in Receipt…", group: .receipts, icon: .pencil, isAvailable: { $0.focusedUnreadable != nil }
+        ) { workspace in
+            if let receipt = workspace.focusedUnreadable { workspace.fillIn(receipt) }
+        },
+        AppAction(
+            title: "Dismiss", group: .receipts, icon: .close, hotkeys: [.key("d")],
+            isAvailable: { $0.focusedFinding != nil || $0.focusedUnreadable != nil }
+        ) { workspace in
+            if let finding = workspace.focusedFinding { workspace.dismiss(finding) }
+            if let receipt = workspace.focusedUnreadable { workspace.dismiss(receipt) }
+        },
+        AppAction(
             title: "Send this email to OpenRouter", group: .receipts, icon: .sparkles,
             isAvailable: { $0.sendableReceipt != nil }
         ) { workspace in
@@ -44,9 +56,10 @@ extension Workspace {
 
     fileprivate var focusedEmail: URL? { focusedFinding?.latest.link ?? focusedUnreadable?.link }
 
-    /// Opens what the keyboard is on in the review list: a Finding to confirm it, or else the email.
+    /// Opens what the keyboard is on in the review list: its details, to correct and confirm them.
     func openFocusedEntry() {
-        if let focusedFinding { confirm(focusedFinding) } else { openEmail() }
+        if let focusedFinding { confirm(focusedFinding) }
+        if let focusedUnreadable { fillIn(focusedUnreadable) }
     }
 
     fileprivate func openEmail() {
@@ -81,20 +94,36 @@ extension Workspace {
         }
     }
 
+    /// Shows the details of a Finding, to correct and confirm them.
     func confirm(_ finding: Finding) {
         let scans = library.scans
         present { [self] in
-            switch finding.kind {
-            case .usageBased:
-                UsageBasedServiceDialog(
-                    confirming: finding, save: { try await scans.confirm(finding.id, as: $0) }, close: self.dismiss)
-            case .subscription, .oneTime:
-                SubscriptionDialog(
-                    confirming: finding,
-                    draft: SubscriptionDraft(
-                        confirming: scans.details(of: finding), category: .entertainment, today: library.today),
-                    save: { try await scans.confirm(finding.id, as: $0, state: $1) }, close: self.dismiss)
-            }
+            SubscriptionDialog(
+                confirming: finding,
+                draft: SubscriptionDraft(
+                    confirming: scans.details(of: finding), kind: finding.kind, today: library.today),
+                save: { try await scans.confirm(finding.id, as: $0, state: $1) },
+                saveUsage: { try await scans.confirm(finding.id, as: $0, amount: $1) }, close: self.dismiss)
         }
     }
+
+    func fillIn(_ receipt: UnreadableReceipt) {
+        let scans = library.scans
+        present { [self] in
+            SubscriptionDialog(
+                fillingIn: receipt,
+                draft: SubscriptionDraft(
+                    confirming: scans.details(of: receipt), kind: .subscription, today: library.today),
+                save: { try await scans.confirm(receipt, as: $0, state: $1) },
+                saveUsage: { details, amount in
+                    // The dialog asks for the amount, because nothing was read.
+                    guard let amount else { return }
+                    try await scans.confirm(receipt, as: details, amount: amount)
+                }, close: self.dismiss)
+        }
+    }
+
+    func dismiss(_ finding: Finding) { attempt { try await self.library.scans.dismiss(finding) } }
+
+    func dismiss(_ receipt: UnreadableReceipt) { attempt { try await self.library.scans.dismiss(receipt) } }
 }

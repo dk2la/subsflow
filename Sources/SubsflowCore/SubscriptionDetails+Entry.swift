@@ -47,6 +47,12 @@ extension Money {
         return offered + [current]
     }
 
+    /// Reads a currency code such as `THB`, in either case. Nil if there is no such currency in use.
+    public static func currency(typed text: String) -> String? {
+        let code = text.trimmingCharacters(in: .whitespaces).uppercased()
+        return Locale.commonISOCurrencyCodes.contains(code) ? code : nil
+    }
+
     /// Reads an amount such as `12.99`, `12,99` or `1 299.50`. Nil if it isn't clearly one, which includes
     /// `1,299`.
     public static func amount(typed text: String) -> Decimal? {

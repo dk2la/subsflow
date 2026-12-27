@@ -55,6 +55,8 @@ extension Workspace {
         case .changedReminder: "Undo change of reminder"
         case .confirmedFinding: "Undo confirmation of a Finding"
         case .sawNotice: "Undo mark Notices as seen"
+        case .filledInReceipt: "Undo filling in a Receipt"
+        case .dismissed: "Undo dismissal"
         case nil: "Undo"
         }
     }

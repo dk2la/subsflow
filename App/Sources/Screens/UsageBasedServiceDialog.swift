@@ -34,16 +34,6 @@ struct UsageBasedServiceDialog: View {
         (self.save, self.close) = (save, close)
     }
 
-    init(
-        confirming finding: Finding, save: @escaping (UsageBasedServiceDetails) async throws -> Void,
-        close: @escaping () -> Void
-    ) {
-        (title, saveTitle, startsFocused) = ("Confirm \(finding.service)", "Confirm", false)
-        message = "Found in \(finding.mailbox). It is charged by consumption. The amounts in its Receipts become Charges."
-        _details = State(initialValue: UsageBasedServiceDetails(name: finding.service, category: .work))
-        (self.save, self.close) = (save, close)
-    }
-
     var body: some View {
         ThemeDialog(
             title: title,

@@ -29,7 +29,7 @@ struct Reconciliation {
     /// - Parameters:
     ///   - receipts: all Receipts from its sources, in any order.
     ///   - saved: its Charges in storage.
-    init(_ stored: Subscription, receipts: [Receipt], saved: [Charge], today: CalendarDay, timeZone: TimeZone) {
+    init(_ stored: Subscription, receipts: [CorrectedReceipt], saved: [Charge], today: CalendarDay, timeZone: TimeZone) {
         self.stored = stored
         subscription = stored
         for charge in saved { entries[charge.id] = Entry(charge: charge) }
@@ -132,7 +132,9 @@ struct Reconciliation {
         var isFromReceipt = false
         var shown: Money?
         for entry in entries.values.sorted(by: { ($0.order, $0.charge.id) < ($1.order, $1.charge.id) }) {
-            guard let receipt = entry.receipts.last(where: { $0.price != nil }), let amount = receipt.price else {
+            guard let receipt = entry.receipts.last(where: { $0.price != nil }), let read = receipt.readPrice,
+                let amount = entry.receipts.last(where: \.isPriceCorrected)?.price ?? receipt.price
+            else {
                 // A saved one keeps what was assumed then, unless a Receipt from before it shows another price.
                 if !entry.isSaved || (isFromReceipt && entry.charge.status == .expected) {
                     entries[entry.charge.id]!.charge.amount = price
@@ -141,8 +143,8 @@ struct Reconciliation {
             }
             entries[entry.charge.id]!.charge.amount = amount
             let before = price
-            let isNew = amount != (shown ?? price)
-            shown = amount
+            let isNew = read != (shown ?? price)
+            shown = read
             guard !isAfterCancelling(entry) else { continue }
             if isNew, isAfter(receipt, stored.decisions.price) { (price, isFromReceipt) = (amount, true) }
 
@@ -222,8 +224,8 @@ private struct Entry {
 
     /// An invoice and a payment confirmation are for one Charge. Another amount on another day is another Charge.
     func accepts(_ receipt: Evidence) -> Bool {
-        guard let last = receipts.last(where: { $0.price != nil }), let price = receipt.price else { return true }
-        return last.price == price || last.day == receipt.day
+        guard let last = receipts.last(where: { $0.price != nil }), let price = receipt.readPrice else { return true }
+        return last.readPrice == price || last.day == receipt.day
     }
 }
 
@@ -234,22 +236,29 @@ private struct Evidence {
     let day: CalendarDay
     /// The day for the owner.
     let localDay: CalendarDay
-    /// Nil if the Receipt doesn't give it.
+    /// Nil if the Receipt doesn't give it and the owner didn't fill it in.
     let price: Money?
+    /// The price before the owner corrected it, to compare with other Receipts.
+    let readPrice: Money?
+    let isPriceCorrected: Bool
+    let isTrial: Bool
     /// Set if the Receipt says another interval than the ones before it.
     var oldInterval: RenewalInterval?
     var newInterval: RenewalInterval?
 
     /// Oldest first. Leaves out what is only announced, Trials, whose price is what they will cost later, and Receipts
     /// for nothing.
-    static func sorted(_ receipts: [Receipt], today: CalendarDay, timeZone: TimeZone) -> [Evidence] {
+    static func sorted(_ receipts: [CorrectedReceipt], today: CalendarDay, timeZone: TimeZone) -> [Evidence] {
         var shown: RenewalInterval?
-        return receipts.enumerated().map { index, receipt in
-            (
+        return receipts.enumerated().map { index, corrected in
+            let receipt = corrected.receipt
+            return (
                 index,
                 Evidence(
                     source: receipt, day: CalendarDay(receipt.date, in: .gmt),
-                    localDay: CalendarDay(receipt.date, in: timeZone), price: receipt.item.price)
+                    localDay: CalendarDay(receipt.date, in: timeZone), price: corrected.price,
+                    readPrice: receipt.item.price ?? corrected.price, isPriceCorrected: corrected.isPriceCorrected,
+                    isTrial: corrected.isTrial)
             )
         }
         .filter { $1.localDay <= today }
@@ -266,7 +275,7 @@ private struct Evidence {
                 shown = interval
             }
             let isPaid = evidence.price.map { $0.amount > 0 } ?? true
-            return isPaid && !evidence.source.item.isTrial ? evidence : nil
+            return isPaid && !evidence.isTrial ? evidence : nil
         }
     }
 }

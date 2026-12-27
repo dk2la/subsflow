@@ -2,7 +2,7 @@ import Foundation
 
 /// Everything the core keeps. Each concern has its own protocol.
 public protocol Storage: ScannedEmailStorage, SubscriptionStorage, ChargeStorage, UsageBasedServiceStorage,
-    MailboxStorage, NoticeStorage
+    MailboxStorage, NoticeStorage, DismissalStorage
 {}
 
 /// Where the core keeps what it learned from emails.

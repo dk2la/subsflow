@@ -14,6 +14,7 @@ public actor InMemoryStorage: Storage {
     private var lastScans: [ConnectedMailbox.ID: Date] = [:]
     private var services: [UsageBasedService.ID: UsageBasedService] = [:]
     private var seen: Set<Notice.ID> = []
+    private var dismissed: Set<DismissedReceipt> = []
 
     public init() {}
 
@@ -77,6 +78,12 @@ public actor InMemoryStorage: Storage {
     public func setSeen(_ isSeen: Bool, _ id: Notice.ID) {
         if isSeen { seen.insert(id) } else { seen.remove(id) }
     }
+
+    public func dismissedReceipts() -> [DismissedReceipt] { Array(dismissed) }
+
+    public func dismiss(_ receipts: [DismissedReceipt]) { dismissed.formUnion(receipts) }
+
+    public func restore(_ receipts: [DismissedReceipt]) { dismissed.subtract(receipts) }
 
     public func usageBasedServices() -> [UsageBasedService] { Array(services.values) }
 

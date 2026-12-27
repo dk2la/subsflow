@@ -34,7 +34,7 @@ struct ReviewView: View {
                             title: finding.service, summary: summary(finding), mailbox: finding.mailbox,
                             date: finding.latest.date, link: finding.latest.link,
                             isFocused: workspace.focusedEntry == finding.reviewID,
-                            confirm: { workspace.confirm(finding) })
+                            confirm: { workspace.confirm(finding) }, dismiss: { workspace.dismiss(finding) })
                             .id(finding.reviewID)
                     }
                 }
@@ -48,7 +48,8 @@ struct ReviewView: View {
                                 title: receipt.subject.isEmpty ? "No subject" : receipt.subject,
                                 summary: "\(receipt.sender)\n\(receipt.reason)", mailbox: receipt.mailbox,
                                 date: receipt.date, link: receipt.link,
-                                isFocused: workspace.focusedEntry == receipt.reviewID, confirm: nil)
+                                isFocused: workspace.focusedEntry == receipt.reviewID, confirmTitle: "Fill in…",
+                                confirm: { workspace.fillIn(receipt) }, dismiss: { workspace.dismiss(receipt) })
                             SendToOpenRouter(receipt: receipt)
                         }
                         .id(receipt.reviewID)
@@ -80,13 +81,18 @@ private struct ReviewRow: View {
     let link: URL
     /// Whether the keyboard is on this row.
     let isFocused: Bool
-    /// Nil if there is nothing to confirm yet.
-    let confirm: (() -> Void)?
+    var confirmTitle = "Confirm…"
+    let confirm: () -> Void
+    let dismiss: () -> Void
     @Environment(\.openURL) private var openURL
     @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
-        HStack(spacing: 8) {
+        // The text needs the whole width of a phone, so the controls go below it there.
+        let layout =
+            isCompact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .textStyle(.small, .medium)
@@ -102,17 +108,10 @@ private struct ReviewRow: View {
                     .foregroundStyle(ThemeColor.mutedForeground)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-            Button { openURL(link) } label: { Icon(.externalLink) }
-                .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
-                .accessibilityLabel("Open the original email of \(title)")
-                .help("Open the original email in Gmail")
-            if let confirm {
-                Button("Confirm…", action: confirm)
-                    .buttonStyle(.theme(.outline, size: .small))
-                    .accessibilityLabel("Confirm \(title)")
-            }
+            controls
+                .frame(maxWidth: isCompact ? .infinity : nil, alignment: .trailing)
         }
         .padding(.horizontal, isCompact ? 12 : 16)
         .padding(.vertical, 8)
@@ -121,6 +120,22 @@ private struct ReviewRow: View {
             if isFocused {
                 RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(ThemeColor.primary.opacity(0.7)).padding(3)
             }
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 8) {
+            Button { openURL(link) } label: { Icon(.externalLink) }
+                .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                .accessibilityLabel("Open the original email of \(title)")
+                .help("Open the original email in Gmail")
+            Button(action: dismiss) { Icon(.close) }
+                .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                .accessibilityLabel("Dismiss \(title)")
+                .help("Dismiss")
+            Button(confirmTitle, action: confirm)
+                .buttonStyle(.theme(.outline, size: .small))
+                .accessibilityLabel("\(confirmTitle) \(title)")
         }
     }
 }

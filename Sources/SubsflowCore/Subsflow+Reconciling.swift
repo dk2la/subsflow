@@ -13,21 +13,21 @@ extension Subsflow {
 
         let reconciled = subscriptions.map { subscription in
             Reconciliation(
-                subscription, receipts: subscription.sources.flatMap { receipts[$0.findingID] ?? [] },
+                subscription, receipts: subscription.sources.receipts(in: receipts),
                 saved: saved[subscription.id] ?? [], today: today, timeZone: timeZone())
         }
         var charges = Dictionary(saved.values.joined().map { ($0.id, $0) }) { first, _ in first }
         for charge in reconciled.flatMap(\.charges) { charges[charge.id] = charge }
         for service in services {
-            let receipts = service.sources.flatMap { receipts[$0.findingID] ?? [] }
+            let receipts = service.sources.receipts(in: receipts)
             for charge in usageCharges(of: service.id, receipts) { charges[charge.id] = charge }
         }
         return (reconciled, Array(charges.values))
     }
 
-    /// The Receipts read so far by the id of the Finding they belong to, newest first.
+    /// The Receipts read so far, without dismissed ones, by the id of the Finding they belong to, newest first.
     func receiptsByFinding() async throws -> [Finding.ID: [Receipt]] {
-        let receipts = try await storage.scannedEmails().flatMap { email -> [Receipt] in
+        let receipts = try await undismissedEmails().flatMap { email -> [Receipt] in
             guard case .receipts(let receipts) = email.outcome else { return [] }
             return receipts
         }
@@ -49,7 +49,7 @@ extension Subsflow {
         let found = try await storage.updateSubscription(id) { stored in
             let before = stored
             let current = Reconciliation(
-                stored, receipts: stored.sources.flatMap { receipts[$0.findingID] ?? [] }, saved: saved, today: today,
+                stored, receipts: stored.sources.receipts(in: receipts), saved: saved, today: today,
                 timeZone: timeZone)
             var changed = current.subscription
             try change(&changed, today)
@@ -73,14 +73,16 @@ extension Subsflow {
         return change
     }
 
-    /// The Charges that Receipts show for a Usage-based Service: one for each amount that was taken.
-    private func usageCharges(of id: UsageBasedService.ID, _ receipts: [Receipt]) -> [Charge] {
+    /// The Charges that Receipts show for a Usage-based Service: one for each amount that was taken. A Trial has
+    /// none, because its price is what it will cost later.
+    private func usageCharges(of id: UsageBasedService.ID, _ receipts: [CorrectedReceipt]) -> [Charge] {
         var lines: [GmailMessageID: Int] = [:]
-        return receipts.compactMap { receipt in
+        return receipts.compactMap { corrected in
+            let receipt = corrected.receipt
             let line = lines[receipt.emailID, default: 0]
             lines[receipt.emailID] = line + 1
             let day = CalendarDay(receipt.date, in: timeZone())
-            guard let price = receipt.item.price, price.amount > 0, day <= today else { return nil }
+            guard let price = corrected.price, price.amount > 0, !corrected.isTrial, day <= today else { return nil }
             return Charge(
                 id: Charge.usageID(of: id, in: receipt.emailID, line: line), itemID: id, day: day, amount: price,
                 status: .confirmed)

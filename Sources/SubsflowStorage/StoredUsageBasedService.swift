@@ -15,6 +15,7 @@ final class StoredUsageBasedService: SyncedRecord, StoresSources {
     /// Both empty if the owner entered it by hand.
     var sourceMailbox = ""
     var sourceFinding = ""
+    var sourceCorrection = Data()
     var otherSources = Data()
 
     init(id: UUID) { self.id = id }
