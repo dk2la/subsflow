@@ -1,8 +1,8 @@
 import Foundation
 
-/// HTTPS to OpenRouter that leaves nothing on disk and never follows a redirect, which could carry an email
+/// HTTPS that leaves nothing on disk and never follows a redirect, which could carry an email
 /// or the key somewhere else.
-final class OpenRouterSession: NSObject, URLSessionTaskDelegate {
+final class PrivateSession: NSObject, URLSessionTaskDelegate {
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil

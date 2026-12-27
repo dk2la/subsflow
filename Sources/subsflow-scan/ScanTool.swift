@@ -33,8 +33,17 @@ struct ScanTool {
         }
 
         let address = try options.address ?? ask("Gmail address: ", isSecret: false)
-        let password = AppPassword(try ask("App password (not shown): ", isSecret: true))
-        let mailbox = IMAPMailbox(address: address, password: password)
+        let mailbox: any Mailbox
+        var close: () async -> Void = {}
+        if options.usesComposio {
+            let key = ComposioKey(try ask("Composio API key (not shown): ", isSecret: true))
+            mailbox = try await connectThroughComposio(address: address, key: key)
+        } else {
+            let password = AppPassword(try ask("App password (not shown): ", isSecret: true))
+            let gmail = IMAPMailbox(address: address, password: password)
+            mailbox = gmail
+            close = { await gmail.close() }
+        }
         let core = Subsflow(reader: reader, storage: InMemoryStorage())
 
         let result: Result<ScanReport, any Error>
@@ -43,7 +52,7 @@ struct ScanTool {
         } catch {
             result = .failure(error)
         }
-        await mailbox.close()
+        await close()
         clearProgress()
 
         // If the Scan stopped half-way, what it had read by then is still worth showing.

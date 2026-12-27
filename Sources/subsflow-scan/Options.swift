@@ -11,10 +11,11 @@ struct Options {
     static let usage = """
         Finds Subscriptions and Usage-based Services in the Receipts of a Gmail Mailbox. Only reads email.
 
-        Usage: subsflow-scan [--address <gmail address>] [--days <number> | --from <date> [--to <date>]]
-                             [--compare <OpenRouter model>]
+        Usage: subsflow-scan [--address <gmail address>] [--composio]
+                             [--days <number> | --from <date> [--to <date>]] [--compare <OpenRouter model>]
 
           --address   The Gmail address. Asked for if left out.
+          --composio  Sign in with Google through Composio instead of using an app password.
           --days      Scan the last so many days. The default is 30.
           --from      Scan from this day, as YYYY-MM-DD.
           --to        Up to and including this day. The default is today.
@@ -24,10 +25,14 @@ struct Options {
 
         The app password, and the OpenRouter API key for --compare, are asked for and not shown or saved.
         Create them at https://myaccount.google.com/apppasswords and https://openrouter.ai/keys
+
+        With --composio, your Composio project API key is asked for in the same way instead of the app password.
+        Composio's servers then hold the access to the Mailbox, and emails pass through them.
         """
 
     var address: String?
     var range = ScanRange.last(days: 30)
+    var usesComposio = false
     /// The OpenRouter model to compare with, if any.
     var comparedModel: String?
     var wantsHelp = false
@@ -39,6 +44,10 @@ struct Options {
             if name == "--help" || name == "-h" {
                 wantsHelp = true
                 return
+            }
+            if name == "--composio" {
+                usesComposio = true
+                continue
             }
             guard ["--address", "--days", "--from", "--to", "--compare"].contains(name) else {
                 // The argument isn't repeated, in case it is a password.

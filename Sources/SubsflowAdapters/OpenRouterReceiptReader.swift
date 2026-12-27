@@ -18,7 +18,7 @@ public struct OpenRouterReceiptReader: ReceiptReader {
     /// - Parameter model: a model id from https://openrouter.ai/models, such as `author/model`. It must
     ///   support structured outputs, which `checkReady()` verifies.
     public init(key: OpenRouterKey, model: String) {
-        let session = OpenRouterSession()
+        let session = PrivateSession()
         self.init(key: key, model: model, send: session.send, wait: { try await Task.sleep(for: $0) })
     }
 
