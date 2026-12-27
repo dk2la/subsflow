@@ -1,9 +1,10 @@
+import SubsflowCore
 import SwiftUI
 
 /// The whole window: the list and the detail side by side, or one at a time when there is room for one column.
 struct ShellView: View {
-    @Environment(SampleLibrary.self) private var library
-    @State private var selection: SubscriptionItem.ID?
+    @Environment(Library.self) private var library
+    @State private var selection: Subscription.ID?
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
 
@@ -22,6 +23,7 @@ struct ShellView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .menuHost()
         .dialogHost()
+        .task { await library.reload() }
         .environment(\.isCompactLayout, width < Metrics.compactBreakpoint)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         #if os(macOS)
@@ -70,8 +72,8 @@ struct ShellView: View {
         }
     }
 
-    private var subscription: SubscriptionItem? {
-        selection.flatMap(library.subscription(id:))
+    private var subscription: Subscription? {
+        selection.flatMap { library.subscriptions[$0] }
     }
 }
 

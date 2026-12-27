@@ -1,0 +1,50 @@
+import Foundation
+
+// What the owner may enter by hand.
+
+extension SubscriptionDetails {
+    public enum Problem: Hashable, Sendable {
+        /// The name is blank.
+        case name
+        /// The price isn't more than zero.
+        case price
+        /// The interval isn't between 1 and 999 units.
+        case interval
+    }
+
+    /// What must change before these details can be saved.
+    public var problems: Set<Problem> {
+        var problems = Set<Problem>()
+        if trimmedName.isEmpty { problems.insert(.name) }
+        if !(price.amount > 0) { problems.insert(.price) }
+        if !(1...999).contains(renewal.interval.count) { problems.insert(.interval) }
+        return problems
+    }
+
+    /// The details as they are saved. Throws if there are problems.
+    func checked() throws -> SubscriptionDetails {
+        guard problems.isEmpty else { throw SubscriptionError.invalid(problems) }
+        var details = self
+        details.name = trimmedName
+        return details
+    }
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+extension Money {
+    /// The currencies to offer for a price entered by hand. A price that already has another one keeps it.
+    public static func currencies(keeping current: String?) -> [String] {
+        let offered = ["EUR", "USD"]
+        guard let current, !offered.contains(current) else { return offered }
+        return offered + [current]
+    }
+
+    /// Reads an amount such as `12.99`, `12,99` or `1 299.50`. Nil if it isn't clearly one, which includes
+    /// `1,299`.
+    public static func amount(typed text: String) -> Decimal? {
+        let digits = text.filter { !$0.isWhitespace }.replacingOccurrences(of: ",", with: ".")
+        guard digits.wholeMatch(of: /[0-9]{1,9}(\.[0-9]{1,2})?/) != nil else { return nil }
+        return Decimal(string: digits, locale: Locale(identifier: "en_US_POSIX"))
+    }
+}

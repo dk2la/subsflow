@@ -28,7 +28,10 @@ their suffixes change with each release. One CSS pixel is one point.
 - **Menu blur.** SwiftUI has no backdrop blur with a chosen radius. Menus use the system's thinnest material
   under T3 Code's own surface colour.
 - **Own choices.** T3 Code has no equivalent for the detail page's arrangement, its 24 px between sections and
-  12 px row height padding, or for which status colour each Subscription state gets.
+  12 px row height padding, the sort button above the list, or for which status colour each Subscription state
+  gets: Trial `info`, Active `success`, Cancelled `warning`, Ended `mutedForeground`.
+- **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
+  iPhone it is the system's compact picker.
 
 Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources/Licenses`.
 
@@ -37,7 +40,11 @@ Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources
 - Take colours, text styles, radii and controls from `Sources/Design`. Screens don't define their own.
 - A window's root view needs `.menuHost()` and then `.dialogHost()`, as in `ShellView`. After that,
   `ThemeMenu` and `.themeDialog(isPresented:)` work anywhere inside it.
-- `Sources/SampleData` is temporary. Issue #7 replaces `SampleLibrary` with the core module.
+- `ThemeSelect` is a field that opens a menu, and `ThemeDayField` picks a calendar day.
+- `Sources/Library` connects the screens to the core module. Screens read `Library.subscriptions` and call its
+  methods for changes; rules stay in the core.
+- To try the app without touching real data, set `SUBSFLOW_STORE` in a debug build: `memory`, or the path of
+  another store file.
 
 ## Build
 

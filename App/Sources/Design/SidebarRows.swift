@@ -99,6 +99,7 @@ struct SidebarSearchField: View {
                 prompt, text: $text,
                 prompt: Text(prompt).foregroundStyle(ThemeColor.sidebarMutedForeground)
             )
+            .accessibilityLabel(prompt)
             .textFieldStyle(.plain)
             .focused($isFocused)
             .textStyle(.small, .medium)

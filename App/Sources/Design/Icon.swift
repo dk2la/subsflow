@@ -12,7 +12,9 @@ enum IconName: String {
     case layers
     case more = "ellipsis"
     case pencil
+    case plus
     case search
+    case sort = "arrow-up-down"
     case sparkles
 }
 
