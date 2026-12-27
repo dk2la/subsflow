@@ -33,6 +33,7 @@ their suffixes change with each release. One CSS pixel is one point.
   gets: Trial `info`, Active `success`, Cancelled `warning`, Ended `mutedForeground`. A confirmed Charge is
   `success`, an expected one is muted and has a Confirm button. The totals above the search field are our own
   too, and use the sidebar's existing text styles. They cover everything, whichever Category is chosen.
+  Exporting is in the menu that adds things, because the list has no other general menu.
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
 - **Sync notice.** Own choice: below the list, only while the app isn't syncing.
@@ -76,6 +77,12 @@ choice is saved with the Subscription and syncs.
 Debug builds never schedule real notifications: they use `DebugReminderCentre`, which only prints the days. Set
 `SUBSFLOW_NOTIFICATIONS` to `allowed` or `denied` to try either answer. To get real reminders, build with
 `-configuration Release`.
+
+- `Library.scans` holds the connected Mailboxes, their Scans and what waits for review. `Screen` lists the screens that
+  take the place of a Subscription; setting `Navigation`'s `screen` opens one.
+- To try Mailboxes and the review list without an account or Apple Intelligence, also set `SUBSFLOW_FAKE_GMAIL=1`.
+  Any address works with any app password except `wrong`, and one that starts with `broken` connects but can't be
+  Scanned. This is left out of release builds.
 
 ## Widgets
 

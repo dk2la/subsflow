@@ -6,6 +6,7 @@ struct SubscriptionDetailView: View {
     /// Returns to the list in a one-column layout. Nil when the list is already visible.
     let back: (() -> Void)?
     @Environment(Library.self) private var library
+    @Environment(\.openURL) private var openURL
     @State private var dialog: OpenDialog?
     @State private var problem: String?
 
@@ -89,11 +90,19 @@ struct SubscriptionDetailView: View {
                 ValueRow(label: label, value: details.renewal.next.text)
             }
             ValueRow(label: "Category", value: details.category.name)
+            if let page = details.cancellationPage {
+                CancellationLinkRow(page: page) { openURL(page.url) }
+            }
+            if let source = subscription.source { ValueRow(label: "Mailbox", value: source.mailbox) }
         }
     }
 
     private var menuEntries: [MenuEntry] {
-        [.item("Edit", icon: .pencil) { dialog = .edit }, .separator, .label("Change state")]
+        [.item("Edit", icon: .pencil) { dialog = .edit }]
+            + (details.cancellationPage.map { page in
+                [.item("Open cancellation page", icon: .externalLink) { openURL(page.url) }]
+            } ?? [])
+            + [.separator, .label("Change state")]
             + subscription.state.changes.map { state in
                 .item("Mark as \(state.name)\(state == .cancelled ? "…" : "")") {
                     if state == .cancelled { dialog = .cancelled } else { change(to: state) }

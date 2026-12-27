@@ -16,6 +16,8 @@ final class Library {
     let reminders: Reminders
     /// Nil if this build has no widget to update, or the data isn't the owner's.
     private let widget: WidgetUpdater?
+    /// The Mailboxes, their Scans, and what waits for review.
+    let scans: Scans
     /// Whether changes reach the owner's other devices.
     var syncStatus = SyncStatus.off(.notSetUp)
     private(set) var core: Subsflow
@@ -25,11 +27,14 @@ final class Library {
         self.reminders = reminders
         self.widget = widget
         today = core.today
+        scans = Scans(core: core)
+        scans.changed = { [weak self] in await self?.reload() }
     }
 
     /// Goes on with another core on the same data.
     func use(_ core: Subsflow) async {
         self.core = core
+        scans.use(core)
         await reload()
     }
 
@@ -37,6 +42,7 @@ final class Library {
     func reload() async {
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
+            try await scans.reload()
             let services = try await core.usageBasedServices()
             (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
             usageBasedServices = services

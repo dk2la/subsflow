@@ -61,7 +61,7 @@ extension Receipt {
 
 /// The name without the details that vary between Receipts: case, accents, punctuation, a web ending and the
 /// legal form of the company.
-private func serviceKey(_ name: String) -> String {
+func serviceKey(_ name: String) -> String {
     var words = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
         .split { !$0.isLetter && !$0.isNumber && $0 != "+" }.map(String.init)
     let endings: Set = ["inc", "llc", "ltd", "limited", "gmbh", "bv", "pbc", "corp", "com"]

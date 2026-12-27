@@ -20,10 +20,15 @@ final class StoredSubscription: SyncedRecord {
     var renewalDayOfMonth = 1
     var category = ""
     var state = SubscriptionState.active.rawValue
+    /// Nil for the known link, empty if the owner removed it, and otherwise the address the owner entered.
+    var cancellationLink: String?
     var remindersAreOff = false
     /// Nil for the standard number of days, as is the next one.
     var trialReminderDays: Int?
     var renewalReminderDays: Int?
+    /// Both empty if the owner entered it by hand.
+    var sourceMailbox = ""
+    var sourceFinding = ""
 
     init(id: UUID) { self.id = id }
 
@@ -43,10 +48,17 @@ final class StoredSubscription: SyncedRecord {
                 name: name, price: Money(amount, currency),
                 renewal: RenewalSchedule(
                     every: RenewalInterval(intervalCount, unit), next: next, dayOfMonth: renewalDayOfMonth),
-                category: category),
+                category: category, cancellationLink: storedCancellationLink),
             state: state,
             reminders: ReminderChoices(
-                isOff: remindersAreOff, trialDays: trialReminderDays, renewalDays: renewalReminderDays))
+                isOff: remindersAreOff, trialDays: trialReminderDays, renewalDays: renewalReminderDays),
+            source: ItemSource(storedMailbox: sourceMailbox, finding: sourceFinding))
+    }
+
+    /// An address that can't be used falls back to the known link.
+    private var storedCancellationLink: CancellationLink {
+        guard let cancellationLink else { return .known }
+        return cancellationLink.isEmpty ? .removed : WebLink(cancellationLink).map(CancellationLink.own) ?? .known
     }
 
     func update(from subscription: Subscription) {
@@ -60,9 +72,17 @@ final class StoredSubscription: SyncedRecord {
         renewalDayOfMonth = details.renewal.dayOfMonth
         category = details.category.rawValue
         state = subscription.state.rawValue
+        cancellationLink =
+            switch details.cancellationLink {
+            case .known: nil
+            case .removed: ""
+            case .own(let link): link.text
+            }
         remindersAreOff = subscription.reminders.isOff
         trialReminderDays = subscription.reminders.trialDays
         renewalReminderDays = subscription.reminders.renewalDays
+        sourceMailbox = subscription.source?.mailbox ?? ""
+        sourceFinding = subscription.source?.findingID ?? ""
     }
 }
 

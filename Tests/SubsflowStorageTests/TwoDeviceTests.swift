@@ -9,6 +9,7 @@ import Testing
     private let iCloud = FakeICloud()
     private let phone: FakeICloud.Device
     private let mac: FakeICloud.Device
+    private let secrets = InMemorySecrets()
 
     init() {
         phone = FakeICloud.Device(in: folder, "phone")
@@ -151,6 +152,78 @@ import Testing
         let core = try phone.open(on: "2027-02-05")
         #expect(try await core.charges().of(id) == [])
         #expect(try await core.subscriptions()[id]?.state == .ended)
+    }
+
+    // MARK: Mailboxes and Findings
+
+    private func connected(_ device: FakeICloud.Device, on day: String) throws -> Subsflow {
+        let now = CalendarDay(day)!.date
+        return Subsflow(
+            reader: CountingReader(), storage: try device.storage(), connector: OneEmailConnector(), secrets: secrets,
+            now: { now }, timeZone: { .gmt })
+    }
+
+    /// The password syncs separately, through iCloud Keychain, which these devices share.
+    @Test func aScanElsewhereDoesNotUndoADisconnection() async throws {
+        try await connected(phone, on: "2026-12-24").connect("owner@example.com", appPassword: Secret("made up"))
+        try iCloud.sync(phone, mac)
+        #expect(try await connected(mac, on: "2026-12-24").mailboxes().map(\.address) == ["owner@example.com"])
+
+        let scanning = try connected(mac, on: "2026-12-26")
+        try await scanning.scan("owner@example.com", .last(days: 30))
+        try await connected(phone, on: "2026-12-25").disconnect("owner@example.com")
+        try iCloud.sync(phone, mac)
+
+        for device in [phone, mac] { #expect(try await connected(device, on: "2026-12-26").mailboxes().isEmpty) }
+    }
+
+    @Test func aScanOnOneDeviceIsTheLastScanOnBoth() async throws {
+        try await connected(phone, on: "2026-12-26").connect("owner@example.com", appPassword: Secret("made up"))
+        try iCloud.sync(phone, mac)
+        try await connected(mac, on: "2026-12-26").scan("owner@example.com", .last(days: 30))
+        try iCloud.sync(phone, mac)
+        #expect(
+            try await connected(phone, on: "2026-12-26").mailboxes().map(\.lastScan) == [CalendarDay("2026-12-26")!.date])
+    }
+
+    @Test func confirmingAFindingOnBothDevicesGivesOneItem() async throws {
+        let rent = rent()
+        for device in [phone, mac] {
+            let core = try device.open(on: "2026-12-26")
+            try await core.scan(OneEmail(), .last(days: 30))
+            try await core.confirm(try #require(try await core.findings().first).id, as: rent)
+        }
+        try iCloud.sync(phone, mac)
+
+        for device in [phone, mac] {
+            let core = try device.open(on: "2026-12-26")
+            let tracked = try await core.subscriptions().matching()
+            #expect(tracked.count == 1)
+            #expect(try await core.charges().of(try #require(tracked.first).id).map(\.status) == [.confirmed])
+            #expect(try await core.findings().isEmpty)
+        }
+    }
+
+    @Test func confirmingAUsageBasedServiceOnBothDevicesCountsItsChargesOnce() async throws {
+        let iCloud = FakeICloud()
+        let devices = ["a", "b"].map {
+            FakeICloud.Device(in: folder, $0, reader: CountingReader(kind: .usageBased))
+        }
+        for device in devices {
+            let core = try device.open(on: "2026-12-26")
+            try await core.scan(OneEmail(), .last(days: 30))
+            try await core.confirm(
+                try #require(try await core.findings().first).id,
+                as: UsageBasedServiceDetails(name: "Nimbus", category: .work))
+        }
+        try iCloud.sync(devices[0], devices[1])
+
+        for device in devices {
+            let core = try device.open(on: "2026-12-26")
+            let tracked = try await core.usageBasedServices().matching()
+            #expect(tracked.count == 1)
+            #expect(try await core.charges().of(try #require(tracked.first).id).count == 1)
+        }
     }
 
     // MARK: Scanned emails

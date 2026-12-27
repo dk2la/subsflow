@@ -9,15 +9,18 @@ public struct Subscription: Hashable, Sendable, Identifiable {
     public var details: SubscriptionDetails
     public var state: SubscriptionState
     public var reminders: ReminderChoices
+    /// The Finding it was confirmed from. Nil if the owner entered it by hand.
+    public var source: ItemSource?
 
     public init(
         id: UUID = UUID(), details: SubscriptionDetails, state: SubscriptionState = .active,
-        reminders: ReminderChoices = ReminderChoices()
+        reminders: ReminderChoices = ReminderChoices(), source: ItemSource? = nil
     ) {
         self.id = id
         self.state = state
         self.details = details
         self.reminders = reminders
+        self.source = source
     }
 }
 
@@ -29,11 +32,16 @@ public struct SubscriptionDetails: Hashable, Sendable {
     /// Its next date is the day a Trial ends and the last usable day of a Cancelled Subscription.
     public var renewal: RenewalSchedule
     public var category: Category
+    public var cancellationLink: CancellationLink
 
-    public init(name: String, price: Money, renewal: RenewalSchedule, category: Category) {
+    public init(
+        name: String, price: Money, renewal: RenewalSchedule, category: Category,
+        cancellationLink: CancellationLink = .known
+    ) {
         self.name = name
         self.price = price
         self.renewal = renewal
         self.category = category
+        self.cancellationLink = cancellationLink
     }
 }
