@@ -1,5 +1,5 @@
 /// Where a Subscription stands. The raw values are stored, so they never change.
-public enum SubscriptionState: String, Hashable, Sendable, CaseIterable {
+public enum SubscriptionState: String, Hashable, Sendable, CaseIterable, Codable {
     /// Free or discounted until the next renewal date, when it converts to its regular price.
     case trial
     /// Renews at its next renewal date.

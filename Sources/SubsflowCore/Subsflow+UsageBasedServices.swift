@@ -27,7 +27,11 @@ extension Subsflow {
         guard found, let before = before.withLock({ $0 }) else { throw UsageBasedServiceError.notFound }
         guard before != details else { return }
         await record(UndoableChange(.edited, [id])) { core in
-            let found = try await core.storage.updateUsageBasedService(id) { $0.details = before }
+            // What was changed since, such as on another device, stays.
+            let found = try await core.storage.updateUsageBasedService(id) {
+                if $0.details.name == details.name { $0.details.name = before.name }
+                if $0.details.category == details.category { $0.details.category = before.category }
+            }
             guard found else { throw UsageBasedServiceError.notFound }
         }
     }

@@ -58,7 +58,7 @@ extension Subsflow {
         var newest: [Finding.ID: Date] = [:]
         for email in emails {
             for receipt in email.receipts where isDismissed(email, nil) || isDismissed(email, receipt.findingID) {
-                newest[receipt.findingID] = max(newest[receipt.findingID] ?? receipt.date, receipt.date)
+                newest[receipt.findingID] = max(newest[receipt.findingID] ?? receipt.occurred, receipt.occurred)
             }
         }
         return emails.compactMap { email in
@@ -68,7 +68,7 @@ extension Subsflow {
             email.outcome = .receipts(
                 receipts.filter {
                     !isDismissed(email, $0.findingID)
-                        && ($0.filledIn == true || $0.date >= newest[$0.findingID] ?? .distantPast)
+                        && ($0.filledIn == true || $0.occurred >= newest[$0.findingID] ?? .distantPast)
                 })
             return email
         }

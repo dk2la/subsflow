@@ -81,7 +81,8 @@ extension ScannedEmail {
             case .items(let items):
                 .receipts(
                     items.filter { $0.kind != .oneTime }.map {
-                        Receipt(mailbox: mailbox, emailID: header.id, date: $0.date ?? header.date, item: $0)
+                        Receipt(mailbox: mailbox, emailID: header.id, date: $0.date ?? header.date, item: $0,
+                            received: header.date)
                     })
             case .couldNotRead(let reason), .readerFailed(let reason):
                 .unreadable(

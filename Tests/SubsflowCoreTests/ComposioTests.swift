@@ -368,16 +368,11 @@ private struct FullStorage: Storage {
     func updateSubscription(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) throws -> Bool { throw Full() }
-    func updateSubscription(
-        _ id: Subscription.ID, deletingExpected charges: Set<Charge.ID>,
-        _ change: @Sendable (inout Subscription) throws -> [Charge]
-    ) throws -> Bool { throw Full() }
     func deleteSubscription(_ id: Subscription.ID) throws -> Bool { throw Full() }
     func deleteCharges(_ ids: Set<Charge.ID>) throws { throw Full() }
     func deleteUsageBasedService(_ id: UsageBasedService.ID) throws -> Bool { throw Full() }
     func charges() async -> [Charge] { await inner.charges() }
     func save(_ charge: Charge) throws { throw Full() }
-    func updateCharge(_ id: Charge.ID, _ change: @Sendable (inout Charge) -> Void) throws -> Bool { throw Full() }
     func usageBasedServices() async -> [UsageBasedService] { await inner.usageBasedServices() }
     func save(_ service: UsageBasedService) throws { throw Full() }
     func updateUsageBasedService(

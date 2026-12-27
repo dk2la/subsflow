@@ -172,12 +172,17 @@ import Testing
 
     @Test func aRenewalThatIsOnlyAnnouncedWaitsForItsDay() async throws {
         let id = try await track()
-        try await mail.receive(.receipt("2027-01-05", 12))
+        try await mail.receive(.receipt("2027-01-05", 12), on: "2026-12-26")
         #expect(try await history(id).count == 1)
         #expect(try await core.notices().isEmpty)
         mail.clock.set("2027-01-05")
-        #expect(try await history(id).first == "2027-01-05 12 EUR confirmed")
+        #expect(try await history(id).count == 1)
+        mail.clock.set("2027-01-06")
+        #expect(try await history(id).first == "2027-01-05 12 EUR expected")
         #expect(try await core.notices().count == 1)
+        #expect(try await current(id).details.price == Money(12, "EUR"))
+        try await mail.receive(.receipt("2027-01-05", 12))
+        #expect(try await history(id).first == "2027-01-05 12 EUR confirmed")
     }
 
     // MARK: Price changes
@@ -302,15 +307,16 @@ import Testing
         #expect(try await history(id).count == 2)
     }
 
-    @Test(arguments: ["2026-12-26", "2026-12-30"])
-    func aChargeFromBeforeCancellingIsNoWarning(day: String) async throws {
+    /// What it paid for stays usable, as if it had been found before the owner cancelled.
+    @Test(arguments: [("2026-12-26", "2027-01-26"), ("2026-12-30", "2027-02-05")])
+    func aChargeFromBeforeCancellingIsNoWarning(day: String, lastDay: String) async throws {
         let id = try await track()
         mail.clock.set("2026-12-30")
         try await core.changeState(of: id, to: .cancelled)
         try await mail.receive(.receipt(day))
         #expect(try await core.notices().isEmpty)
         #expect(try await current(id).state == .cancelled)
-        #expect(try await next(id) == "2027-01-05")
+        #expect(try await next(id) == lastDay)
     }
 
     @Test func aSubscriptionTakenUpAgainExpectsNothingForTheTimeInBetween() async throws {
@@ -506,17 +512,23 @@ struct FakeMail {
     var core: Subsflow { clock.core(storage) }
 
     /// Each item arrives in an email of its own, all found by one Scan.
-    func receive(_ items: ReceiptItem..., in address: String = "owner@example.com") async throws {
+    /// - Parameter day: when the emails arrived, such as `2026-12-20`. Otherwise each did when the item says it was charged.
+    func receive(
+        _ items: ReceiptItem..., in address: String = "owner@example.com", on day: String? = nil, hour: Int = 12
+    ) async throws {
         var answers: [String: ReadingResult] = [:]
         var messages: [FakeMailbox.Message] = []
         for item in items {
             let number = await count.next()
             answers["Receipt \(number)"] = .items([item])
-            messages.append(message(UInt64(number), "Receipt \(number)", daysAgo: 0))
+            let received = day.map { CalendarDay.on($0).date.addingTimeInterval(Double(hour - 12) * 3600) } ?? item.date ?? now
+            messages.append(
+                message(UInt64(number), "Receipt \(number)", daysAgo: now.timeIntervalSince(received) / 86_400))
         }
         let core = Subsflow(
             reader: FakeReader(bySubject: answers), storage: storage, now: { now }, timeZone: { .gmt })
-        try await core.scan(FakeMailbox(messages, address: address), .last(days: 1))
+        try await core.scan(
+            FakeMailbox(messages, address: address), .between(DateInterval(start: daysAgo(3650), end: daysAgo(-3650))))
     }
 
     /// An email of that day that the reader can't read.

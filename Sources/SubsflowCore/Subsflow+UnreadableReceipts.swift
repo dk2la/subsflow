@@ -49,7 +49,8 @@ extension Subsflow {
     ) async throws -> UUID {
         try await checkIsWaiting(unreadable)
         let receipt = Receipt(
-            mailbox: unreadable.mailbox, emailID: unreadable.emailID, date: unreadable.date, item: item, filledIn: true)
+            mailbox: unreadable.mailbox, emailID: unreadable.emailID, date: unreadable.date, item: item, filledIn: true,
+            received: unreadable.date)
         let filledIn = ScannedEmail(
             mailbox: receipt.mailbox, emailID: receipt.emailID, outcome: .receipts([receipt]))
         let before = ScannedEmail(

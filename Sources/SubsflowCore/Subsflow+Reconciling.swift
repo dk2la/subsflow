@@ -36,49 +36,45 @@ extension Subsflow {
             .mapValues { $0.sorted { ($0.date, $0.emailID.value) > ($1.date, $1.emailID.value) } }
     }
 
-    /// Changes a Subscription as it stands today, which `change` is also given. If the owner changed its price, renewal
-    /// or state, what had passed by then is saved with it, so that the change applies only from now on. Pass the result
-    /// to `record` if the owner made the change, so that it can be undone.
+    /// Changes a Subscription as it stands today, which `change` is also given. Only what `change` changed is saved, so that
+    /// Receipts found later still count for the rest. Pass the result to `record` if the owner made the change, so that it
+    /// can be undone.
     @discardableResult
     func update(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription, CalendarDay) throws -> Void
     ) async throws -> SubscriptionChange {
-        let (decisionDay, tracked) = (decisionDay, try await tracked())
+        let (time, decisionDay, tracked) = (now(), decisionDay, try await tracked())
         let today = tracked.today
         // It may have been merged into another one since the owner chose it.
         guard let id = tracked.current(id)?.id else { throw SubscriptionError.notFound }
-        let saved = Set(tracked.savedCharges(of: [id]).keys)
         let result = Mutex<SubscriptionChange?>(nil)
         let found = try await storage.updateSubscription(id) { stored in
             let before = stored
-            let current = tracked.reconcile(tracked.complete(stored))
-            var changed = current.subscription
+            let current = tracked.reconcile(tracked.complete(stored)).subscription
+            var changed = current
             try change(&changed, today)
-            let affectsCharges = changed.recordDecisions(since: current.subscription, on: decisionDay)
-            if !affectsCharges {
-                // What was worked out stays unsaved, so that a Receipt found later can still correct it.
-                (changed.details.renewal, changed.state) = (stored.details.renewal, stored.state)
+            stored.reminders = changed.reminders
+            stored.details.name = changed.details.name
+            stored.details.category = changed.details.category
+            stored.details.cancellationLink = changed.details.cancellationLink
+
+            var passed: [Charge] = []
+            if let decision = OwnerChange(from: current, to: changed, time: time, day: today, until: decisionDay) {
+                passed = tracked.reconcile(tracked.complete(stored)).passedRenewals
+                stored.changes.append(decision)
+                // Going back and forth on one day decides nothing.
+                let undecided = stored.withoutStateChanges(on: today)
+                if decision.state != nil, tracked.isSame(stored, undecided) { stored = undecided }
             }
-            (changed.sources, changed.merged) = (stored.sources, stored.merged)
-            changed.merged?.changed(
-                price: changed.details.price != current.subscription.details.price, renewalAndState: affectsCharges)
-            // A price from a Receipt isn't saved as the owner's own, or the change couldn't be told any more.
-            if changed.details.price == current.subscription.details.price {
-                changed.details.price = stored.details.price
-            }
-            stored = changed
-            result.withLock {
-                $0 = SubscriptionChange(
-                    before: before, after: changed, affectsCharges: affectsCharges, charges: saved)
-            }
-            return affectsCharges ? current.passedRenewals : []
+            result.withLock { [stored] in $0 = SubscriptionChange(before: before, after: stored) }
+            return passed
         }
         guard found, let change = result.withLock({ $0 }) else { throw SubscriptionError.notFound }
         return change
     }
 
     /// The Charges that Receipts show for a Usage-based Service: one for each amount that was taken. A Trial has
-    /// none, because its price is what it will cost later.
+    /// none, because its price is what it will cost later, and neither has an announcement.
     private func usageCharges(of id: UsageBasedService.ID, _ receipts: [CorrectedReceipt]) -> [Charge] {
         var lines: [GmailMessageID: Int] = [:]
         return receipts.compactMap { corrected in
@@ -86,7 +82,7 @@ extension Subsflow {
             let line = lines[receipt.emailID, default: 0]
             lines[receipt.emailID] = line + 1
             let day = CalendarDay(receipt.date, in: timeZone())
-            guard let price = corrected.price, price.amount > 0, !corrected.isTrial, day <= today else { return nil }
+            guard !receipt.isAnnouncement, let price = corrected.price, price.amount > 0, !corrected.isTrial, day <= today else { return nil }
             return Charge(
                 id: Charge.usageID(of: id, in: receipt.emailID, line: line), itemID: id, day: day, amount: price,
                 status: .confirmed)

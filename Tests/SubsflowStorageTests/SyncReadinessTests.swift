@@ -39,7 +39,7 @@ import Testing
                     "renewalDayOfMonth", "category", "state", "remindersAreOff", "trialReminderDays",
                     "renewalReminderDays", "cancellationLink", "sourceMailbox", "sourceFinding",
                     "sourceCorrection", "otherSources", "priceDecided", "renewalDecided", "stateDecided",
-                    "mergedIDs", "mergedOn", "mergedCountsBoth", "mergedKept",
+                    "mergedIDs", "mergedOn", "mergedCountsBoth", "mergedKept", "ownerChanges",
                 ]),
                 "StoredUsageBasedService": sync.union([
                     "id", "name", "category", "sourceMailbox", "sourceFinding", "sourceCorrection", "otherSources",
@@ -79,6 +79,7 @@ import Testing
             let added = [
                 "writer", "removed", "sourceMailbox", "sourceFinding", "sourceCorrection", "otherSources",
                 "priceDecided", "renewalDecided", "stateDecided", "mergedIDs", "mergedOn", "mergedCountsBoth", "mergedKept",
+                "ownerChanges",
             ]
             entity.properties.removeAll { added.contains($0.name) }
         }

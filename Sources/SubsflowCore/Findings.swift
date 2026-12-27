@@ -9,9 +9,21 @@ public struct Receipt: Hashable, Sendable, Codable {
     public var item: ReceiptItem
     /// Set if the owner filled it in because it couldn't be read. Nil in all others.
     var filledIn: Bool?
+    /// When the email arrived. Nil in one read before this was kept.
+    var received: Date?
 
     /// Opens the original email in Gmail.
     public var link: URL { emailID.link(in: mailbox) }
+
+    /// Whether the email only says that something will be charged. It came at least a whole day before noon UTC of the
+    /// day it names, so that day hadn't begun yet, not even far east of UTC.
+    var isAnnouncement: Bool {
+        guard let received else { return false }
+        return CalendarDay(date, in: .gmt).date.timeIntervalSince(received) >= 86_400
+    }
+
+    /// When it says what it says: a Charge on its day, and an announcement as soon as it arrives.
+    var occurred: Date { isAnnouncement ? received ?? date : date }
 }
 
 /// An email that looks like a Receipt but that the reader couldn't read, for the owner to review. The sender

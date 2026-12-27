@@ -67,6 +67,12 @@ struct TrackedSubscriptions {
     /// A Subscription as it stands today.
     func reconcile(_ subscription: Subscription) -> Reconciliation { reconcile(subscription, on: today) }
 
+    /// Whether two versions of a Subscription stand the same today.
+    func isSame(_ a: Subscription, _ b: Subscription) -> Bool {
+        let (a, b) = (reconcile(complete(a)).subscription, reconcile(complete(b)).subscription)
+        return a.details == b.details && a.state == b.state
+    }
+
     /// What was taken before a merge is worked out for each Subscription as it was then, with its own renewals. Only
     /// what came later is for the merged one.
     private func reconcile(_ subscription: Subscription, on day: CalendarDay) -> Reconciliation {

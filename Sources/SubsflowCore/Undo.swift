@@ -94,10 +94,6 @@ extension Subsflow {
 struct SubscriptionChange: Sendable {
     let before: Subscription
     let after: Subscription
-    /// Whether it affects when or how much is charged.
-    let affectsCharges: Bool
-    /// The Charges that were stored before.
-    let charges: Set<Charge.ID>
 }
 
 extension Subsflow {
@@ -106,7 +102,13 @@ extension Subsflow {
         let changes = changes.filter { $0.before != $0.after }
         guard !changes.isEmpty else { return }
         await record(UndoableChange(kind, changes.map(\.before.id))) { core in
-            try await core.forEachFound(changes) { try await core.takeBack($0) }
+            try await core.forEachFound(changes) { change in
+                let found = try await core.storage.updateSubscription(change.before.id) {
+                    $0.takeBack(change)
+                    return []
+                }
+                guard found else { throw SubscriptionError.notFound }
+            }
         }
     }
 
@@ -118,26 +120,30 @@ extension Subsflow {
         }
         if missing > 0, missing == items.count { throw SubscriptionError.notFound }
     }
+}
 
-    /// Puts back the details as they were, and the state, Charges and reminders if the change affected them. Renewals that
-    /// have passed and Receipts that were found since are then accounted for as if the change had never been made,
-    /// because they are worked out from what is stored.
-    private func takeBack(_ change: SubscriptionChange) async throws {
-        let (before, id) = (change.before, change.before.id)
-        let unwanted = try await storage.charges().filter {
-            change.affectsCharges && $0.itemID == id && !change.charges.contains($0.id)
+extension Subscription {
+    /// Takes back what one change did, and nothing that was changed since, such as on another device. Renewals that have
+    /// passed and Receipts that were found since are then accounted for as if the change had never been made, because they
+    /// are worked out from what is stored.
+    fileprivate mutating func takeBack(_ change: SubscriptionChange) {
+        let (before, after) = (change.before, change.after)
+        restore(\.details.name, before, after)
+        restore(\.details.category, before, after)
+        restore(\.details.cancellationLink, before, after)
+        restore(\.reminders.isOff, before, after)
+        restore(\.reminders.trialDays, before, after)
+        restore(\.reminders.renewalDays, before, after)
+        changes.removeAll { after.changes.contains($0) && !before.changes.contains($0) }
+        changes += before.changes.filter { !after.changes.contains($0) && !changes.contains($0) }
+        changes.sort { $0.order < $1.order }
+    }
+
+    private mutating func restore<Value: Equatable>(
+        _ field: WritableKeyPath<Subscription, Value>, _ before: Subscription, _ after: Subscription
+    ) {
+        if before[keyPath: field] != after[keyPath: field], self[keyPath: field] == after[keyPath: field] {
+            self[keyPath: field] = before[keyPath: field]
         }
-        let found = try await storage.updateSubscription(id, deletingExpected: Set(unwanted.map(\.id))) {
-            var details = before.details
-            if change.affectsCharges {
-                ($0.state, $0.decisions, $0.merged) = (before.state, before.decisions, before.merged)
-            } else {
-                (details.price, details.renewal) = ($0.details.price, $0.details.renewal)
-            }
-            $0.details = details
-            if before.reminders != change.after.reminders { $0.reminders = before.reminders }
-            return []
-        }
-        guard found else { throw SubscriptionError.notFound }
     }
 }

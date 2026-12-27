@@ -74,7 +74,7 @@ extension Subsflow {
         let details = try details.checked(today: today)
         let suggested = self.details(of: finding)
         // What the owner left as it was is only as recent as the Receipts that say so.
-        let latest = min(CalendarDay(finding.latest.date, in: .gmt), decisionDay)
+        let latest = min(CalendarDay(finding.latest.occurred, in: .gmt), decisionDay)
         let subscription = Subscription(
             id: finding.itemID(as: .subscription), details: details, state: state,
             source: finding.source(correcting: corrected, to: details.price, isTrial: state == .trial),

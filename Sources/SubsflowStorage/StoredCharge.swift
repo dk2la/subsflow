@@ -48,34 +48,25 @@ extension SwiftDataStorage {
         try write { try put(charge, among: records(ofCharge: charge.id)) }
     }
 
-    public func updateCharge(_ id: Charge.ID, _ change: @Sendable (inout Charge) -> Void) throws -> Bool {
-        let records = try records(ofCharge: id)
-        guard var charge = records.current?.charge else { return false }
-        change(&charge)
-        try write { try put(charge, among: records) }
-        return true
+    public func deleteCharges(_ ids: Set<Charge.ID>) throws {
+        try write {
+            for id in ids {
+                let records = try records(ofCharge: id)
+                guard let charge = records.current?.charge else { continue }
+                try put(among: records, new: StoredCharge(id: id)) {
+                    // Its status decides which records of other devices the deletion wins over.
+                    $0.update(from: charge)
+                    $0.removed = true
+                }
+            }
+        }
     }
-
-    public func deleteCharges(_ ids: Set<Charge.ID>) throws { try write { try delete(ids) { _ in true } } }
 
     /// Adds the Charges whose ids aren't there yet, or were deleted. Call it inside `write`.
     func insertMissing(_ charges: [Charge]) throws {
         for charge in charges {
             let records = try records(ofCharge: charge.id)
             if records.current == nil { try put(charge, among: records) }
-        }
-    }
-
-    /// Deletes those of the Charges that match. Call it inside `write`.
-    func delete(_ ids: Set<Charge.ID>, where matches: (Charge) -> Bool) throws {
-        for id in ids {
-            let records = try records(ofCharge: id)
-            guard let charge = records.current?.charge, matches(charge) else { continue }
-            try put(among: records, new: StoredCharge(id: id)) {
-                // Its status decides which records of other devices the deletion wins over.
-                $0.update(from: charge)
-                $0.removed = true
-            }
         }
     }
 

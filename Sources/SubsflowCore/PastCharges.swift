@@ -118,6 +118,7 @@ extension Entry {
             ($0.day, $0.source.date, $0.source.emailID.value) < ($1.day, $1.source.date, $1.source.emailID.value)
         }
         combined.findings = findings.union(other.findings)
+        combined.announcement = combined.announcement ?? announcement ?? other.announcement
         return combined
     }
 
