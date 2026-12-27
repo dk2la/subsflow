@@ -103,6 +103,18 @@ import Testing
         #expect(try await core.mailboxes().map(\.lastScan) == [now])
     }
 
+    @Test func aDismissedFindingStaysDismissedAfterASwitch() async throws {
+        let core = core()
+        try await core.connect(owner, appPassword: password)
+        try await core.scan(owner, .last(days: 30))
+        try await core.dismiss(try #require(try await core.findings().first))
+
+        try await core.connectThroughComposio(owner, key: key) { _ in }
+        try await core.scan(owner, .last(days: 30))
+
+        #expect(try await core.findings().isEmpty)
+    }
+
     @Test func aReceiptFoundBeforeTheSwitchCanStillBeSentToOpenRouter() async throws {
         let owner = try await OpenRouterOwner()
         try await owner.setUpOpenRouter()
@@ -371,4 +383,7 @@ private struct FullStorage: Storage {
     func updateUsageBasedService(
         _ id: UsageBasedService.ID, _ change: @Sendable (inout UsageBasedService) -> Void
     ) throws -> Bool { throw Full() }
+    func dismissedReceipts() async -> [DismissedReceipt] { await inner.dismissedReceipts() }
+    func dismiss(_ receipts: [DismissedReceipt]) throws { throw Full() }
+    func restore(_ receipts: [DismissedReceipt]) throws { throw Full() }
 }
