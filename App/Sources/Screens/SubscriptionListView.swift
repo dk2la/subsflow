@@ -118,9 +118,13 @@ struct SubscriptionListView: View {
 
     private var listHeader: some View {
         HStack(spacing: 0) {
-            if workspace.selected.isEmpty {
+            if workspace.selected.isEmpty, !workspace.isSelecting {
                 sectionTitle("Subscriptions")
                 Spacer(minLength: 0)
+                Button { workspace.startSelecting() } label: { Icon(.select, size: 14) }
+                    .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                    .disabled(workspace.visibleSubscriptions.isEmpty)
+                    .accessibilityLabel("Select Subscriptions")
                 ThemeMenu(entries: [.label("Sort by")] + orderEntries) { Icon(.sort, size: 14) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                     .accessibilityLabel("Sort by, \(query.order.name)")
@@ -157,8 +161,8 @@ struct SubscriptionListView: View {
                     subscription: subscription, notice: library.notices(of: subscription.id).first,
                     today: library.today, isCurrent: workspace.opened == subscription.id,
                     isFocused: workspace.highlighted == subscription.id,
-                    isSelected: selected.contains(subscription.id)
-                ) { workspace.open(subscription.id) }
+                    isSelected: selected.contains(subscription.id), isSelecting: workspace.isSelecting
+                ) { workspace.choose(subscription.id) }
             }
         }
     }

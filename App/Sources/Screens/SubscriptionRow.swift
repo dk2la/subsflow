@@ -10,12 +10,13 @@ struct SubscriptionRow: View {
     let isCurrent: Bool
     var isFocused = false
     var isSelected = false
+    var isSelecting = false
     let open: () -> Void
 
     var body: some View {
         let details = subscription.details
         SidebarCardRow(isCurrent: isCurrent, isFocused: isFocused, action: open) {
-            Icon(isSelected ? .select : details.category.icon)
+            Icon(isSelected ? .select : isSelecting ? .unselected : details.category.icon)
                 .foregroundStyle(isSelected ? ThemeColor.primary : .sidebarMutedForeground)
             Text(details.name)
                 .textStyle(.small, .medium)
@@ -39,8 +40,8 @@ struct SubscriptionRow: View {
                     .textStyle(.extraSmall)
                     .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
                     .layoutPriority(1)
-                if let source = subscription.source {
-                    Text(source.mailbox)
+                if !subscription.mailboxes.isEmpty {
+                    Text(subscription.mailboxes.joined(separator: ", "))
                         .textStyle(.extraSmall)
                         .foregroundStyle(ThemeColor.sidebarMutedForeground)
                 }

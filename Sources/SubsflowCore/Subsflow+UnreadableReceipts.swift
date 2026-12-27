@@ -76,7 +76,7 @@ extension Subsflow {
     /// The item already tracked for the service of a Receipt.
     private func trackedItem(for receipt: Receipt) async throws -> UUID? {
         let isSame = { (source: ItemSource) in source.findingID == receipt.findingID }
-        if let id = try await storage.subscriptions().first(where: { $0.sources.contains(where: isSame) })?.id {
+        if let id = try await tracked().current.first(where: { $0.sources.contains(where: isSame) })?.id {
             return id
         }
         return try await storage.usageBasedServices().first { $0.sources.contains(where: isSame) }?.id

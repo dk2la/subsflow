@@ -9,13 +9,22 @@ import Foundation
 struct Reconciliation {
     /// The Subscription as it was stored.
     private let stored: Subscription
+    /// What was taken before it was merged, if it was.
+    private let past: PastCharges?
     private(set) var subscription: Subscription
-    private var entries: [Charge.ID: Entry] = [:]
+    private(set) var entries: [Charge.ID: Entry] = [:]
     /// The Receipts that changed the price or interval, oldest first.
     private var changes: [(from: Notice.Terms, to: Notice.Terms, entry: Entry)] = []
 
     /// Its Charges, with an expected one for each renewal that passed without evidence.
-    var charges: [Charge] { entries.values.map(\.charge) }
+    var charges: [Charge] {
+        entries.values.map(\.charge).map {
+            Charge(id: $0.id, itemID: stored.id, day: $0.day, amount: $0.amount, status: $0.status)
+        }
+    }
+
+    /// Findings whose Receipts are never for the same Charge, because the owner said so when merging.
+    var apart: Apart { past?.apart ?? Apart() }
 
     /// A Charge to save for each renewal date it has dealt with, because the schedule goes on from there. They are saved
     /// as expected: what a Receipt shows is always worked out from the Receipt.
@@ -29,11 +38,19 @@ struct Reconciliation {
     /// - Parameters:
     ///   - receipts: all Receipts from its sources, in any order.
     ///   - saved: its Charges in storage.
-    init(_ stored: Subscription, receipts: [CorrectedReceipt], saved: [Charge], today: CalendarDay, timeZone: TimeZone) {
-        self.stored = stored
-        subscription = stored
-        for charge in saved { entries[charge.id] = Entry(charge: charge) }
-        for evidence in Evidence.sorted(receipts, today: today, timeZone: timeZone) { apply(evidence, today: today) }
+    ///   - past: the Charges of those it was merged from. The Receipts until then are part of it.
+    init(
+        _ stored: Subscription, receipts: [CorrectedReceipt], saved: [Charge], past: PastCharges? = nil,
+        today: CalendarDay, timeZone: TimeZone
+    ) {
+        (self.stored, self.past, subscription) = (stored, past, stored)
+        entries = past?.entries ?? [:]
+        let findings = Set(stored.sources.map(\.findingID))
+        for charge in saved { entries[charge.id] = Entry(charge: charge, findings: findings) }
+        for evidence in Evidence.sorted(receipts, today: today, timeZone: timeZone) {
+            if let past, evidence.localDay <= past.end { continue }
+            apply(evidence, today: today)
+        }
         passRenewals(today: today)
         applyPrices()
     }
@@ -49,14 +66,17 @@ struct Reconciliation {
         { passRenewal() }
 
         let next = subscription.details.renewal.next
-        let nextID = Charge.renewalID(of: stored.id, on: next)
+        let nextID = chargeID(forRenewalOn: next)
+        let accepts = { [apart, limit = subscription.details.renewal.interval.sameChargeLimit] (entry: Entry) in
+            entry.accepts(receipt, within: limit, apart: apart)
+        }
         let known = entries.values
-            .filter { abs($0.renewal.days(to: receipt.day)) <= tolerance && $0.accepts(receipt) }
+            .filter { abs($0.renewal.days(to: receipt.day)) <= tolerance && accepts($0) }
             .min { ($0.distance(to: receipt), $0.renewal, $0.charge.id) < ($1.distance(to: receipt), $1.renewal, $1.charge.id) }
         let distance = abs(next.days(to: receipt.day))
         let isForNext =
             distance <= tolerance && distance <= known?.distance(to: receipt) ?? .max
-            && entries[nextID]?.accepts(receipt) ?? true
+            && entries[nextID].map(accepts) ?? true
 
         guard receipt.price != nil else {
             // It may only announce a renewal, or say that there won't be one.
@@ -110,7 +130,7 @@ struct Reconciliation {
     private mutating func passRenewal() {
         subscription.state = .active
         let day = subscription.details.renewal.next
-        let id = Charge.renewalID(of: stored.id, on: day)
+        let id = chargeID(forRenewalOn: day)
         if entries[id] == nil { entries[id] = Entry(expected: id, of: stored, on: day) }
         subscription.details.renewal.advance()
     }
@@ -123,16 +143,34 @@ struct Reconciliation {
         }
     }
 
+    /// Just after a merge, the Charge for the next renewal may be one from before it.
+    private func chargeID(forRenewalOn day: CalendarDay) -> Charge.ID {
+        let id = Charge.renewalID(of: stored.id, on: day)
+        guard entries[id] == nil, past != nil else { return id }
+        return entries.values
+            .filter { $0.isPast && abs($0.renewal.days(to: day)) <= subscription.details.renewal.interval.sameChargeLimit }
+            .min { (abs($0.renewal.days(to: day)), $0.charge.id) < (abs($1.renewal.days(to: day)), $1.charge.id) }?
+            .charge.id ?? id
+    }
+
     // MARK: Prices
 
     /// Goes through the Charges in the order they were taken. A Receipt changes the price only if it says something
-    /// else than the one before. Otherwise a price the owner corrected would be undone by every new Receipt.
+    /// else than the one before from the same Finding. Otherwise a price the owner corrected would be undone by every new Receipt.
     private mutating func applyPrices() {
         var price = stored.details.price
         var isFromReceipt = false
-        var shown: Money?
+        var shown: [Finding.ID: Money] = [:]
         for entry in entries.values.sorted(by: { ($0.order, $0.charge.id) < ($1.order, $1.charge.id) }) {
-            guard let receipt = entry.receipts.last(where: { $0.price != nil }), let read = receipt.readPrice,
+            // The newest of each Finding.
+            let read = Dictionary(entry.receipts.compactMap { receipt in receipt.readPrice.map { (receipt.finding, $0) } }) {
+                $1
+            }
+            if entry.isSettled {
+                shown.merge(read) { $1 }
+                continue
+            }
+            guard let receipt = entry.receipts.last(where: { $0.price != nil }),
                 let amount = entry.receipts.last(where: \.isPriceCorrected)?.price ?? receipt.price
             else {
                 // A saved one keeps what was assumed then, unless a Receipt from before it shows another price.
@@ -143,8 +181,8 @@ struct Reconciliation {
             }
             entries[entry.charge.id]!.charge.amount = amount
             let before = price
-            let isNew = read != (shown ?? price)
-            shown = read
+            let isNew = read.contains { $1 != shown[$0] ?? price }
+            shown.merge(read) { $1 }
             guard !isAfterCancelling(entry) else { continue }
             if isNew, isAfter(receipt, stored.decisions.price) { (price, isFromReceipt) = (amount, true) }
 
@@ -183,7 +221,10 @@ struct Reconciliation {
                 change.entry.receipts.last { $0.price != nil }!, change.entry)
         }
         let unseen = priceChanges.lastIndex { seen.contains($0.id) }.map { priceChanges[($0 + 1)...] }
-        return warnings + (unseen ?? priceChanges[...])
+        let earlier = (past?.notices(seen: seen) ?? []).map {
+            Notice(id: $0.id, subscriptionID: stored.id, kind: $0.kind, day: $0.day, link: $0.link)
+        }
+        return warnings + (unseen ?? priceChanges[...]) + earlier
     }
 
     private func notice(_ kind: Notice.Kind, _ name: String, _ receipt: Evidence, _ entry: Entry) -> Notice {
@@ -194,18 +235,30 @@ struct Reconciliation {
 }
 
 /// A Charge and the Receipts for it.
-private struct Entry {
+struct Entry {
     var charge: Charge
     /// The renewal date it is for, which can differ from the day it was taken.
     let renewal: CalendarDay
-    let isSaved: Bool
+    /// The Findings of the Subscription it was taken for.
+    var findings: Set<Finding.ID>
+    private(set) var isSaved: Bool
     /// Whether the schedule has this renewal date. Otherwise it is a Charge in between.
     var isRenewal = true
     /// Oldest first.
     var receipts: [Evidence] = []
+    /// For one from before a merge, how many Receipts it had by then.
+    private var pastReceipts: Int?
 
-    init(charge: Charge) {
-        self.charge = charge
+    var isPast: Bool { pastReceipts != nil }
+
+    /// Whether nothing was found for it since the merge.
+    var isSettled: Bool { pastReceipts == receipts.count }
+
+    /// From now on it only changes if there is another Receipt for it.
+    mutating func settle() { (isSaved, pastReceipts) = (true, receipts.count) }
+
+    init(charge: Charge, findings: Set<Finding.ID>) {
+        (self.charge, self.findings) = (charge, findings)
         renewal = charge.renewal ?? charge.day
         isSaved = true
     }
@@ -214,6 +267,7 @@ private struct Entry {
         charge = Charge(
             id: id, itemID: subscription.id, day: day, amount: subscription.details.price, status: .expected)
         renewal = day
+        findings = Set(subscription.sources.map(\.findingID))
         isSaved = false
     }
 
@@ -223,14 +277,32 @@ private struct Entry {
     func distance(to receipt: Evidence) -> Int { abs(renewal.days(to: receipt.day)) }
 
     /// An invoice and a payment confirmation are for one Charge. Another amount on another day is another Charge.
-    func accepts(_ receipt: Evidence) -> Bool {
-        guard let last = receipts.last(where: { $0.price != nil }), let price = receipt.readPrice else { return true }
-        return last.readPrice == price || last.day == receipt.day
+    ///
+    /// Receipts of another Finding, which a merge added, must also be for the same amount and from about the same day.
+    func accepts(_ receipt: Evidence, within limit: Int, apart: Apart) -> Bool {
+        let priced = receipts.filter { $0.price != nil }
+        if priced.isEmpty, findings.contains(receipt.finding) { return true }
+        if !apart.isEmpty, (priced.isEmpty ? findings : Set(priced.map(\.finding))).contains(where: { apart($0, receipt.finding) }) {
+            return false
+        }
+        guard let price = receipt.readPrice else { return true }
+        if let last = priced.last(where: { $0.finding == receipt.finding }) {
+            return last.readPrice == price || last.day == receipt.day
+        }
+        if priced.isEmpty, charge.status == .expected { return true }
+        return evidence.contains { abs($0.day.days(to: receipt.day)) <= limit && !$0.amounts.isDisjoint(with: receipt.amounts) }
+    }
+
+    /// When and for how much it was taken, according to each of its Receipts or else to the owner.
+    var evidence: [(day: CalendarDay, amounts: Set<Money>)] {
+        let priced = receipts.filter { $0.price != nil }
+        if priced.isEmpty { return [(charge.day, [charge.amount])] }
+        return priced.map { ($0.day, $0.amounts) }
     }
 }
 
 /// A Receipt that a Charge or a renewal follows from.
-private struct Evidence {
+struct Evidence {
     let source: Receipt
     /// The day in UTC, so that devices in different time zones come to the same result.
     let day: CalendarDay
@@ -242,14 +314,17 @@ private struct Evidence {
     let readPrice: Money?
     let isPriceCorrected: Bool
     let isTrial: Bool
-    /// Set if the Receipt says another interval than the ones before it.
+    var finding: Finding.ID { source.findingID }
+    /// As it was read, and as the owner corrected it.
+    var amounts: Set<Money> { Set([readPrice, price].compactMap(\.self)) }
+    /// Set if the Receipt says another interval than the ones before it from the same Finding.
     var oldInterval: RenewalInterval?
     var newInterval: RenewalInterval?
 
     /// Oldest first. Leaves out what is only announced, Trials, whose price is what they will cost later, and Receipts
     /// for nothing.
     static func sorted(_ receipts: [CorrectedReceipt], today: CalendarDay, timeZone: TimeZone) -> [Evidence] {
-        var shown: RenewalInterval?
+        var shown: [Finding.ID: RenewalInterval] = [:]
         return receipts.enumerated().map { index, corrected in
             let receipt = corrected.receipt
             return (
@@ -269,10 +344,10 @@ private struct Evidence {
         .compactMap { _, evidence in
             var evidence = evidence
             if let interval = evidence.source.item.renewal, (1...999).contains(interval.count) {
-                if let shown, !shown.isSame(as: interval) {
+                if let shown = shown[evidence.finding], !shown.isSame(as: interval) {
                     (evidence.oldInterval, evidence.newInterval) = (shown, interval)
                 }
-                shown = interval
+                shown[evidence.finding] = interval
             }
             let isPaid = evidence.price.map { $0.amount > 0 } ?? true
             return isPaid && !evidence.isTrial ? evidence : nil

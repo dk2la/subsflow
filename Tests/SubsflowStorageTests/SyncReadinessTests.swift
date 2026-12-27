@@ -39,6 +39,7 @@ import Testing
                     "renewalDayOfMonth", "category", "state", "remindersAreOff", "trialReminderDays",
                     "renewalReminderDays", "cancellationLink", "sourceMailbox", "sourceFinding",
                     "sourceCorrection", "otherSources", "priceDecided", "renewalDecided", "stateDecided",
+                    "mergedIDs", "mergedOn", "mergedCountsBoth", "mergedKept",
                 ]),
                 "StoredUsageBasedService": sync.union([
                     "id", "name", "category", "sourceMailbox", "sourceFinding", "sourceCorrection", "otherSources",
@@ -77,7 +78,7 @@ import Testing
         for entity in model.entities {
             let added = [
                 "writer", "removed", "sourceMailbox", "sourceFinding", "sourceCorrection", "otherSources",
-                "priceDecided", "renewalDecided", "stateDecided",
+                "priceDecided", "renewalDecided", "stateDecided", "mergedIDs", "mergedOn", "mergedCountsBoth", "mergedKept",
             ]
             entity.properties.removeAll { added.contains($0.name) }
         }
@@ -88,13 +89,15 @@ import Testing
             options: [NSPersistentHistoryTrackingKey: true])
         let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
         context.persistentStoreCoordinator = coordinator
-        let rent = NSEntityDescription.insertNewObject(forEntityName: "StoredSubscription", into: context)
-        rent.setValuesForKeys([
-            "id": id, "saved": Date(), "name": "Rent", "amount": "850", "currency": "EUR", "intervalCount": 1,
-            "intervalUnit": "month", "nextRenewal": "2027-01-31", "renewalDayOfMonth": 31, "category": "home",
-            "state": "active",
-        ])
-        try context.save()
+        try context.performAndWait {
+            let rent = NSEntityDescription.insertNewObject(forEntityName: "StoredSubscription", into: context)
+            rent.setValuesForKeys([
+                "id": id, "saved": Date(), "name": "Rent", "amount": "850", "currency": "EUR", "intervalCount": 1,
+                "intervalUnit": "month", "nextRenewal": "2027-01-31", "renewalDayOfMonth": 31, "category": "home",
+                "state": "active",
+            ])
+            try context.save()
+        }
         try coordinator.remove(file)
     }
 }

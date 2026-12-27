@@ -43,7 +43,8 @@ The key is shared by all your devices. The reader, the model and the automatic s
 - Receipts for subscriptions you already confirmed update them automatically. Price changes are flagged.
 - A Receipt counts for a renewal if it is at most a quarter of the interval away from it, and never more than two weeks: 7 days for a monthly renewal, 1 for a weekly one. One further away is a separate Charge, and the next renewal is counted from it.
 - Your own changes win over Receipts dated up to that day. Later Receipts change a price or interval only if they say something else than the Receipt before them.
-- The same service in two mailboxes counts as two subscriptions, and you can merge them.
+- The same service in two mailboxes counts as two subscriptions, and you can merge them. You choose which details to keep where they differ.
+- When you merge, two Charges of the same amount at most 3 days apart, one from each side, count as one, because it is most likely the same Charge seen in both mailboxes. For a weekly interval it is 1 day. Different amounts are always separate Charges. If both were really taken, you can say so while merging, and both stay. An expected Charge gives way to another one for the same renewal. The same goes for later Receipts.
 - One-time payments are ignored.
 
 ### Tracking

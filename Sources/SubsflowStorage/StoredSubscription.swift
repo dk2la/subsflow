@@ -35,6 +35,13 @@ final class StoredSubscription: SyncedRecord, StoresSources {
     var priceDecided = ""
     var renewalDecided = ""
     var stateDecided = ""
+    /// The ids of the Subscriptions it was merged from, separated by commas. Empty if it wasn't.
+    var mergedIDs = ""
+    /// Such as `2027-01-31`.
+    var mergedOn = ""
+    var mergedCountsBoth = false
+    /// Which of them some details were kept from, as JSON.
+    var mergedKept = Data()
 
     init(id: UUID) { self.id = id }
 
@@ -60,6 +67,7 @@ final class StoredSubscription: SyncedRecord, StoresSources {
                 isOff: remindersAreOff, trialDays: trialReminderDays, renewalDays: renewalReminderDays),
             decisions: decisions)
         subscription.sources = sources
+        subscription.merged = merged
         return subscription
     }
 
@@ -69,6 +77,14 @@ final class StoredSubscription: SyncedRecord, StoresSources {
         // One confirmed before these were kept was last saved by something the owner did.
         let isUnknown = decisions == OwnerDecisions() && !sourceFinding.isEmpty
         return isUnknown ? OwnerDecisions(on: CalendarDay(saved, in: .gmt)) : decisions
+    }
+
+    private var merged: MergedSubscriptions? {
+        let ids = mergedIDs.split(separator: ",").compactMap { UUID(uuidString: String($0)) }
+        guard !ids.isEmpty else { return nil }
+        return MergedSubscriptions(
+            ids, on: CalendarDay(mergedOn) ?? CalendarDay(saved, in: .gmt), countsBoth: mergedCountsBoth,
+            kept: (try? JSONDecoder().decode(MergedSubscriptions.Kept.self, from: mergedKept)) ?? .init())
     }
 
     /// An address that can't be used falls back to the known link.
@@ -101,6 +117,10 @@ final class StoredSubscription: SyncedRecord, StoresSources {
         priceDecided = subscription.decisions.price?.description ?? ""
         renewalDecided = subscription.decisions.renewal?.description ?? ""
         stateDecided = subscription.decisions.state?.description ?? ""
+        mergedIDs = subscription.merged?.ids.map(\.uuidString).joined(separator: ",") ?? ""
+        mergedOn = subscription.merged?.day.description ?? ""
+        mergedCountsBoth = subscription.merged?.countsBoth ?? false
+        mergedKept = subscription.merged.flatMap { try? JSONEncoder().encode($0.kept) } ?? Data()
     }
 }
 

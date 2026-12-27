@@ -9,7 +9,7 @@ extension Subsflow {
 
     /// Records that the owner knows a Charge was taken.
     public func confirmCharge(_ id: Charge.ID) async throws {
-        guard var charge = try await reconciled().charges.first(where: { $0.id == id }) else {
+        guard let charge = try await reconciled().charges.first(where: { $0.id == id }) else {
             throw ChargeError.notFound
         }
         // A Receipt may have confirmed it already.
@@ -22,8 +22,10 @@ extension Subsflow {
             }
             return
         }
-        charge.status = .confirmed
-        try await storage.save(charge)
+        // It stays with the Subscription it was taken for, even if that was merged into this one.
+        let owner = UUID(uuidString: String(id.prefix { $0 != "/" })) ?? charge.itemID
+        try await storage.save(
+            Charge(id: id, itemID: owner, day: charge.day, amount: charge.amount, status: .confirmed))
         // It wasn't saved before, because it follows from the renewal date.
         await recordConfirmation(of: charge) { try await $0.storage.deleteCharges([id]) }
     }

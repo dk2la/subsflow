@@ -9,7 +9,10 @@ public struct SubscriptionList: Hashable, Sendable {
     /// A list with nothing in it.
     public init() { self.init([]) }
 
-    public subscript(id: Subscription.ID) -> Subscription? { all.first { $0.id == id } }
+    /// The Subscription with this id, or the one it was merged into. So links to it keep working.
+    public subscript(id: Subscription.ID) -> Subscription? {
+        all.first { $0.id == id } ?? all.first { $0.merged?.ids.contains(id) == true }
+    }
 
     /// The number in a Category, or in all of them.
     public func count(in category: Category?) -> Int {

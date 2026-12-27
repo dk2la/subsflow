@@ -12,6 +12,7 @@ public struct UndoableChange: Hashable, Sendable {
         case confirmedFinding
         case sawNotice
         case filledInReceipt
+        case merged
         /// A Finding or an unreadable Receipt. Its `items` are empty, because nothing tracked changed.
         case dismissed
     }
@@ -129,7 +130,7 @@ extension Subsflow {
         let found = try await storage.updateSubscription(id, deletingExpected: Set(unwanted.map(\.id))) {
             var details = before.details
             if change.affectsCharges {
-                ($0.state, $0.decisions) = (before.state, before.decisions)
+                ($0.state, $0.decisions, $0.merged) = (before.state, before.decisions, before.merged)
             } else {
                 (details.price, details.renewal) = ($0.details.price, $0.details.renewal)
             }
