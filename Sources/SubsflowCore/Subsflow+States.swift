@@ -14,12 +14,9 @@ extension Subsflow {
         do {
             try await forEachFound(ids) { id in
                 changes.append(
-                    try await update(id) { subscription, today in
+                    try await update(id) { subscription, _ in
                         guard subscription.state.changes.contains(state) else { return }
                         subscription.state = state
-                        while state.renews, subscription.details.renewal.next < today {
-                            subscription.details.renewal.advance()
-                        }
                     })
             }
         } catch {

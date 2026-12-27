@@ -19,7 +19,7 @@ their suffixes change with each release. One CSS pixel is one point.
 | `ThemeTextField` | `ownerWindow-*.js`: `input-control` |
 | `SidebarRows` | `main-*.js`: project folder row, thread card (`36 + 24` px high) and search field; list gap `gap-px` |
 | `RowGroup` | `SettingsGroup-*.js`, and row padding from `settingsLayout-*.js` |
-| `CommandMenuDialog`, `KeyCap` | `ownerWindow-*.js` and `main-*.js`: the command palette and its key caps |
+| `CommandMenuDialog`, `CommandRow`, `KeyCap` | `ownerWindow-*.js` and `main-*.js`: the command palette and its key caps |
 | `ThemeToggle` | `ownerWindow-*.js`: `switch`, `switch-thumb` |
 | Window buttons | desktop main process: `trafficLightPosition`, x 16 and centred in the top bar |
 
@@ -47,7 +47,7 @@ their suffixes change with each release. One CSS pixel is one point.
   the heading shows "Merge…".
 - **Merge dialog.** Own choice: a menu for each detail in which the two differ. It follows changes made while it is
   open, such as by a Scan, and says so.
-- **Sync notice.** Own choice: below the list, only while the app isn't syncing.
+- **Sync problem.** Own choice: below the list, only while the app isn't syncing.
 
 Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources/Licenses`.
 
@@ -56,6 +56,9 @@ Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources
 - Take colours, text styles, radii and controls from `Sources/Design`. Screens don't define their own.
 - A window's root view needs `.menuHost()` and then `.dialogHost()`, as in `ShellView`. After that,
   `ThemeMenu` and `.themeDialog(isPresented:)` work anywhere inside it.
+- `PageLayout` is a page of the main area, with its top bar. Rows in a `RowGroup` get their space from `.rowPadding()`, and
+  the ring for the keyboard from `.rowFocus(_:)`.
+- `KeyDialog` asks for a key to a service, and `RemoveKeyDialog` removes one.
 - `ThemeSelect` is a field that opens a menu, and `ThemeDayField` picks a calendar day.
 - `Sources/Library` connects the screens to the core module. Screens read `Library.subscriptions`,
   `Library.usageBasedServices` and `Library.charges` and call its methods for changes; rules stay in the core.
@@ -87,6 +90,9 @@ AppAction(
   first.
 - `isAvailable` hides it from the command menu, disables it in the menu bar and turns its hotkey off.
 - Check a new hotkey against Linear's. The command menu needs none.
+
+A choice in the settings is an action too, in `settingsActions`. On the Mac those are under "Reading and Reminders" in the
+app's own menu.
 
 **To add a screen to `G`**, add a case to `Screen`. Its `goToLetter` makes the action. Taken: `E` all, `N`
 Entertainment, `W` Work, `T` AI Tools, `H` Home, `I` review list, `M` Mailboxes, `S` Settings.
@@ -144,6 +150,8 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
 `SUBSFLOW_NOTIFICATIONS` to `allowed` or `denied` to try either answer. To get real reminders, build with
 `-configuration Release`.
 
+## Mailboxes and reading Receipts
+
 - `Library.scans` holds the connected Mailboxes, their Scans and what waits for review. `Screen` lists the screens that
   take the place of a Subscription; setting `Navigation`'s `screen` opens one.
 - `Library.openRouter` holds how this device reads Receipts, the OpenRouter settings, and the Receipts being sent one by
@@ -151,8 +159,9 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
 - To try Mailboxes and the review list without an account or Apple Intelligence, also set `SUBSFLOW_FAKE_GMAIL=1`.
   Any address works with any app password or Composio key except `wrong`. Composio's sign-in opens example.com and
   succeeds after a few seconds. What an address starts with makes something go wrong: `broken` can't be Scanned,
-  `ended` loses its connection, `slow` takes a minute to sign in, and `kept` can't be removed from Composio. OpenRouter is made up too: it takes any key except `wrong`, reads the Thai Receipt and fails on the Russian
-  one. This is left out of release builds.
+  `ended` loses its connection, `slow` takes a minute to sign in, and `kept` can't be removed from Composio. OpenRouter
+  is made up too: it takes any key except `wrong`, reads the Thai Receipt and fails on the Russian one. This is left out
+  of release builds.
 
 ## Automatic Scans
 

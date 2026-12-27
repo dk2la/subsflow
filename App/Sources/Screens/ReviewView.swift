@@ -18,7 +18,7 @@ struct ReviewView: View {
     }
 
     private var screen: some View {
-        ScreenLayout(screen: .review, back: back) {
+        PageLayout(title: Screen.review.name, back: back) {
         } content: {
             if let problem = library.problem { ProblemText(text: problem) }
             if scans.reviewCount == 0 {
@@ -39,7 +39,7 @@ struct ReviewView: View {
                     }
                 }
             }
-            if let notice = library.openRouter.notice { NoteText(text: notice) }
+            if let note = library.openRouter.outcomeNote { NoteText(text: note) }
             if !scans.unreadable.isEmpty {
                 RowGroup(title: "Receipts that couldn't be read") {
                     ForEach(scans.unreadable, id: \.link) { receipt in
@@ -113,14 +113,9 @@ private struct ReviewRow: View {
             controls
                 .frame(maxWidth: isCompact ? .infinity : nil, alignment: .trailing)
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 8)
+        .rowPadding(vertical: 8)
         .frame(minHeight: 52)
-        .overlay {
-            if isFocused {
-                RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(ThemeColor.primary.opacity(0.7)).padding(3)
-            }
-        }
+        .rowFocus(isFocused)
     }
 
     private var controls: some View {

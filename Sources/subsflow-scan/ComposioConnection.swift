@@ -1,9 +1,10 @@
 import AppKit
 import Foundation
 import SubsflowAdapters
+import SubsflowCore
 
 /// Connects the Mailbox through Composio, opening Google's sign-in in the browser if it is needed.
-func connectThroughComposio(address: String, key: ComposioKey) async throws -> ComposioMailbox {
+func connectThroughComposio(address: String, key: Secret) async throws -> ComposioMailbox {
     let mailbox = try await ComposioSignIn(key: key).mailbox(for: address) { link in
         note("Sign in to Google as \(address) in the browser. If it doesn't open, use this link:\n\(link.absoluteString)")
         _ = await MainActor.run { NSWorkspace.shared.open(link) }

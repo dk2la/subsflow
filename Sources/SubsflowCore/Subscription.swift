@@ -12,8 +12,11 @@ public struct Subscription: Hashable, Sendable, Identifiable {
     /// The Findings whose Receipts are for it: the one it was confirmed from, and any others that belong to it. Empty
     /// if the owner entered it by hand.
     public var sources: [ItemSource]
-    /// When the owner decided what Receipts could change. The core keeps it.
+    /// When the owner first decided what Receipts could change. The core keeps it.
     public var decisions: OwnerDecisions
+    /// What the owner decided since, oldest first. In a stored Subscription `details` and `state` are the ones it started
+    /// with, and these apply on top of them.
+    public var changes: [OwnerChange] = []
     /// What it replaces, if the owner made it by merging others.
     public var merged: MergedSubscriptions?
 

@@ -1,17 +1,6 @@
 import Foundation
 import SubsflowCore
 
-/// A Composio project API key. It can't be printed by accident.
-public struct ComposioKey: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-    let value: String
-
-    public init(_ text: String) { value = text.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    public var description: String { "<Composio key>" }
-    public var debugDescription: String { description }
-    public var customMirror: Mirror { Mirror(self, children: [:]) }
-}
-
 /// Composio's REST API v3.1, and Gmail's API through it.
 ///
 /// https://docs.composio.dev/reference
@@ -32,18 +21,18 @@ struct ComposioClient: Sendable {
     private static let pauses: [Duration] = [2, 4, 8, 16, 32, 32].map { .seconds($0) }
     private static let longestPause = Duration.seconds(120)
 
-    private let key: ComposioKey
+    private let key: Secret
     private let send: Send
     let pause: @Sendable (Duration) async throws -> Void
 
-    init(key: ComposioKey) {
+    init(key: Secret) {
         self.init(
             key: key, send: PrivateSession().send,
             pause: { try await Task.sleep(for: $0) })
     }
 
-    init(key: ComposioKey, send: @escaping Send, pause: @escaping @Sendable (Duration) async throws -> Void) {
-        self.key = key
+    init(key: Secret, send: @escaping Send, pause: @escaping @Sendable (Duration) async throws -> Void) {
+        self.key = key.trimmed
         self.send = send
         self.pause = pause
     }

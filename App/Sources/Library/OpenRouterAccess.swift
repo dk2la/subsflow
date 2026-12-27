@@ -17,7 +17,7 @@ final class OpenRouterAccess {
     /// Why sending each of them failed, by its link.
     private(set) var sendingProblems: [URL: String] = [:]
     /// What became of a Receipt that left the review list without a Finding.
-    private(set) var notice: String?
+    private(set) var outcomeNote: String?
     /// Loads everything on screen again after a change.
     @ObservationIgnored var changed: () async -> Void = {}
     @ObservationIgnored private var core: Subsflow
@@ -73,12 +73,12 @@ final class OpenRouterAccess {
 
     func send(_ receipt: UnreadableReceipt) {
         guard sending.insert(receipt.link).inserted else { return }
-        (sendingProblems[receipt.link], notice) = (nil, nil)
+        (sendingProblems[receipt.link], outcomeNote) = (nil, nil)
         Task {
             do {
                 let outcome = try await core.readWithOpenRouter(receipt.emailID, in: receipt.mailbox)
                 switch outcome {
-                case .receipts([]): notice = "“\(receipt.subject)” shows nothing that renews, so it left this list."
+                case .receipts([]): outcomeNote = "“\(receipt.subject)” shows nothing that renews, so it left this list."
                 case .receipts: break
                 case .unreadable: sendingProblems[receipt.link] = "OpenRouter couldn't read it either."
                 }

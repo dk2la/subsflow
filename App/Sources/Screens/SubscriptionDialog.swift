@@ -8,9 +8,10 @@ struct SubscriptionDialog: View {
     private let saveTitle: String
     private let isNew: Bool
     private let startsFocused: Bool
-    private let save: (SubscriptionDetails, SubscriptionState) async throws -> Void
+    /// Given the day of the Charge too, if it confirms one.
+    private let save: (SubscriptionDetails, SubscriptionState, CalendarDay?) async throws -> Void
     /// Nil if it can only be a Subscription.
-    private var saveUsage: ((UsageBasedServiceDetails, Money?) async throws -> Void)?
+    private var saveUsage: ((UsageBasedServiceDetails, Money?, CalendarDay?) async throws -> Void)?
     private let close: () -> Void
     @State private var draft: SubscriptionDraft
     @State private var isSaving = false
@@ -25,7 +26,8 @@ struct SubscriptionDialog: View {
         (title, saveTitle, isNew, startsFocused) = ("Add Subscription", "Add", true, true)
         message = "Track something that renews, such as rent."
         _draft = State(initialValue: draft)
-        (self.save, self.close) = (save, close)
+        self.save = { details, state, _ in try await save(details, state) }
+        self.close = close
     }
 
     init(
@@ -36,14 +38,14 @@ struct SubscriptionDialog: View {
         (title, saveTitle, isNew, startsFocused) = ("Edit Subscription", "Save", false, false)
         message = "Correct any of its details."
         _draft = State(initialValue: SubscriptionDraft(editing: subscription, today: today))
-        self.save = { details, _ in try await save(details) }
+        self.save = { details, _, _ in try await save(details) }
         self.close = close
     }
 
     init(
         confirming finding: Finding, draft: SubscriptionDraft,
-        save: @escaping (SubscriptionDetails, SubscriptionState) async throws -> Void,
-        saveUsage: @escaping (UsageBasedServiceDetails, Money?) async throws -> Void,
+        save: @escaping (SubscriptionDetails, SubscriptionState, CalendarDay?) async throws -> Void,
+        saveUsage: @escaping (UsageBasedServiceDetails, Money?, CalendarDay?) async throws -> Void,
         close: @escaping () -> Void
     ) {
         (title, saveTitle, isNew, startsFocused) = ("Confirm \(finding.service)", "Confirm", true, false)
@@ -54,8 +56,8 @@ struct SubscriptionDialog: View {
 
     init(
         fillingIn receipt: UnreadableReceipt, draft: SubscriptionDraft,
-        save: @escaping (SubscriptionDetails, SubscriptionState) async throws -> Void,
-        saveUsage: @escaping (UsageBasedServiceDetails, Money?) async throws -> Void,
+        save: @escaping (SubscriptionDetails, SubscriptionState, CalendarDay?) async throws -> Void,
+        saveUsage: @escaping (UsageBasedServiceDetails, Money?, CalendarDay?) async throws -> Void,
         close: @escaping () -> Void
     ) {
         (title, saveTitle, isNew, startsFocused) = ("Fill in Receipt", "Confirm", true, true)
@@ -107,6 +109,12 @@ struct SubscriptionDialog: View {
                     } else {
                         ThemeSelect(label: "Currency", value: draft.currency, entries: currencyEntries)
                     }
+                }
+            }
+            if let day = Binding($draft.chargeDay), draft.hasCharge {
+                LabeledField(label: "Charged on") {
+                    ThemeDayField(label: "Charged on", day: day)
+                    if let problem = draft.chargeDayProblem { ProblemText(text: problem) }
                 }
             }
             if draft.kind == .usageBased { categoryField } else { renewalFields }
@@ -173,9 +181,9 @@ struct SubscriptionDialog: View {
         Task {
             do {
                 if draft.kind == .usageBased, let saveUsage, let usage = draft.usageDetails {
-                    try await saveUsage(usage.details, usage.amount)
+                    try await saveUsage(usage.details, usage.amount, draft.correctedChargeDay)
                 } else if let details = draft.details {
-                    try await save(details, draft.state)
+                    try await save(details, draft.state, draft.correctedChargeDay)
                 }
                 close()
             } catch {

@@ -87,8 +87,11 @@ final class Library {
         return id
     }
 
-    func edit(_ id: Subscription.ID, _ details: SubscriptionDetails) async throws {
-        try await core.edit(id, details)
+    /// - Parameter original: the details the owner started from.
+    func edit(
+        _ id: Subscription.ID, _ details: SubscriptionDetails, from original: SubscriptionDetails
+    ) async throws {
+        try await core.edit(id, details, from: original)
         await reload()
     }
 
@@ -114,6 +117,12 @@ final class Library {
 
     func setReminder(of id: Subscription.ID, to timing: ReminderTiming) async throws {
         try await core.setReminder(of: id, to: timing)
+        await reload()
+    }
+
+    /// Turns this device's reminders on or off.
+    func turnReminders(on isOn: Bool) async {
+        await reminders.turn(on: isOn)
         await reload()
     }
 

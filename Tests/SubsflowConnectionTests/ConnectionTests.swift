@@ -18,8 +18,8 @@
         func bothConnectionsGiveTheSameEmailTheSameGmailMessageID() async throws {
             let address = try #require(Credentials.address)
             let appPassword = IMAPMailbox(
-                address: address, password: AppPassword(try Credentials.read(Credentials.appPassword)))
-            let composio = try await ComposioSignIn(key: ComposioKey(try Credentials.read(Credentials.composioKey)))
+                address: address, password: Secret(try Credentials.read(Credentials.appPassword)))
+            let composio = try await ComposioSignIn(key: Secret(try Credentials.read(Credentials.composioKey)))
                 .mailbox(for: address) { link in _ = await MainActor.run { NSWorkspace.shared.open(link) } }
 
             // Ends an hour ago, so that an email arriving during the test makes no difference.

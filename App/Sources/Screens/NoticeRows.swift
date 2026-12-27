@@ -35,6 +35,7 @@ extension Notice {
         case .priceChange: "Since the Receipt of \(day.text)."
         case .chargeAfterCancelling:
             "On \(day.text). Check with the provider, or mark it as Active if you still use it."
+        case .trialAfterEnding: "In the Receipt of \(day.text). Mark it as a Trial if you started it again."
         }
     }
 }
@@ -48,6 +49,7 @@ extension Notice.Kind {
                 ? "Price changed from \(from.price.text) to \(to.price.text)"
                 : "Price changed from \(from.text) to \(to.text)"
         case .chargeAfterCancelling(let amount): "Charged \(amount.text) after you cancelled"
+        case .trialAfterEnding: "A new Trial started after it Ended"
         }
     }
 
@@ -56,6 +58,7 @@ extension Notice.Kind {
         switch self {
         case .priceChange: "Price changed"
         case .chargeAfterCancelling: "Charged again"
+        case .trialAfterEnding: "New Trial"
         }
     }
 }

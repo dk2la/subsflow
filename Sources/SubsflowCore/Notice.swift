@@ -7,6 +7,8 @@ public struct Notice: Hashable, Sendable, Identifiable {
         case priceChange(from: Terms, to: Terms)
         /// A Charge was taken although the owner had recorded that they cancelled, or that it had Ended.
         case chargeAfterCancelling(Money)
+        /// A new Trial started although the Subscription had Ended. It stays Ended until the owner says otherwise.
+        case trialAfterEnding
     }
 
     /// What is paid, and how often.

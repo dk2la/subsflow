@@ -96,6 +96,13 @@ nonisolated extension ThemeColor {
     static let success = ThemeColor(light: .emerald700, dark: .emerald400)
     static let warning = ThemeColor(light: .amber700, dark: .amber400)
 
+    // The command menu, over its surface
+    static let commandHighlight = ThemeColor(light: .alpha(.zinc900, 0.09), dark: .alpha(.neutral100, 0.09))
+    static let commandFooter = ThemeColor(light: .alpha(.zinc900, 0.025), dark: .alpha(.neutral100, 0.025))
+
+    /// The ring around what the keyboard is on.
+    static let focusRing = ThemeColor(light: .alpha(.oklch(0.488, 0.217, 264), 0.7), dark: .alpha(.oklch(0.571, 0.21, 264), 0.7))
+
     // Sidebar
     static let sidebar = ThemeColor(light: .zinc50, dark: .black)
     static let sidebarForeground = ThemeColor(light: .zinc900, dark: .hex(0xF1F3F7))
@@ -104,7 +111,6 @@ nonisolated extension ThemeColor {
     static let sidebarBorder = border
     static let rowHover = ThemeColor(light: .zinc25, dark: .alpha(.hex(0xF1F3F7), 0.08))
     static let rowActive = ThemeColor(light: .white, dark: .alpha(.hex(0xF1F3F7), 0.11))
-    static let rowSelected = ThemeColor(light: .white, dark: .alpha(.hex(0xF1F3F7), 0.07))
     /// The hairline around an active or selected row, which T3 Code draws only in light.
     static let rowRing = ThemeColor(light: .alpha(.zinc200, 0.7), dark: .alpha(.white, 0))
 

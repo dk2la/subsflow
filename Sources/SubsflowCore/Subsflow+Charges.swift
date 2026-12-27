@@ -14,20 +14,16 @@ extension Subsflow {
         }
         // A Receipt may have confirmed it already.
         guard charge.status != .confirmed else { return }
-        if try await storage.updateCharge(id, { $0.status = .confirmed }) {
-            await recordConfirmation(of: charge) { core in
-                guard try await core.storage.updateCharge(id, { $0.status = .expected }) else {
-                    throw ChargeError.notFound
-                }
-            }
-            return
-        }
         // It stays with the Subscription it was taken for, even if that was merged into this one.
-        let owner = UUID(uuidString: String(id.prefix { $0 != "/" })) ?? charge.itemID
+        let owner = Charge.renewal(in: id)?.subscription ?? charge.itemID
+        // With the amount and day the owner saw. A saved one may have another, from before a Receipt was found.
+        let saved = try await storage.charges().first { $0.id == id }
         try await storage.save(
             Charge(id: id, itemID: owner, day: charge.day, amount: charge.amount, status: .confirmed))
-        // It wasn't saved before, because it follows from the renewal date.
-        await recordConfirmation(of: charge) { try await $0.storage.deleteCharges([id]) }
+        await recordConfirmation(of: charge) {
+            // An earlier version of the app saved expected ones, and some follow from nothing else.
+            if let saved { try await $0.storage.save(saved) } else { try await $0.storage.deleteCharges([id]) }
+        }
     }
 }
 

@@ -33,7 +33,7 @@ struct CommandMenuDialog: View {
         VStack(spacing: 0) {
             field
             list
-            footer
+            CommandHints()
         }
         .onChange(of: search) { highlighted = 0 }
         .background {
@@ -103,27 +103,6 @@ struct CommandMenuDialog: View {
         }
     }
 
-    private var footer: some View {
-        HStack(spacing: 12) {
-            hint(["↑", "↓"], "Move")
-            hint(["Enter"], "Choose")
-            hint(["Esc"], "Close")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(ThemeColor.foreground.opacity(0.025))
-        .overlay(alignment: .top) { Rectangle().fill(ThemeColor.keyCap).frame(height: 1) }
-        .accessibilityHidden(true)
-    }
-
-    private func hint(_ keys: [String], _ text: String) -> some View {
-        HStack(spacing: 4) {
-            ForEach(keys, id: \.self) { KeyCap($0) }
-            Text(text).textStyle(.extraSmall, .medium).foregroundStyle(ThemeColor.mutedForeground)
-        }
-    }
-
     /// Those whose title contains every word typed, with the position of their section.
     private var matching: [(section: Int, item: CommandItem)] {
         let words = search.split(separator: " ")
@@ -149,40 +128,5 @@ struct CommandMenuDialog: View {
     private func choose(_ item: CommandItem) {
         close()
         item.perform()
-    }
-}
-
-private struct CommandRow: View {
-    let item: CommandItem
-    let isHighlighted: Bool
-    let choose: () -> Void
-    @Environment(\.isCompactLayout) private var isCompact
-
-    var body: some View {
-        Button(action: choose) {
-            HStack(spacing: 8) {
-                if let icon = item.icon {
-                    Icon(icon).foregroundStyle(ThemeColor.mutedForeground)
-                } else if let dot = item.dot {
-                    Circle().fill(dot).frame(width: 6, height: 6).frame(width: 16, height: 16)
-                }
-                Text(item.title).foregroundStyle(ThemeColor.foreground).lineLimit(1)
-                Spacer(minLength: 16)
-                if item.isSelected { Icon(.check, size: 14).foregroundStyle(ThemeColor.foreground) }
-                if let hotkey = item.hotkey { HotkeyLabel(hotkey: hotkey) }
-            }
-            .textStyle(isCompact ? .base : .small)
-            .padding(.horizontal, 8)
-            .frame(minHeight: isCompact ? 36 : 32)
-            .background {
-                if isHighlighted {
-                    RoundedRectangle(cornerRadius: Radius.large).fill(ThemeColor.foreground.opacity(0.09))
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .accessibilityAddTraits(item.isSelected ? .isSelected : [])
     }
 }

@@ -15,6 +15,11 @@ extension AppAction {
         ) { workspace in
             workspace.chooseMailbox("Fix the connection of…") { workspace.connect($0, through: $0.kind) }
         },
+        AppAction(
+            title: "Disconnect a Mailbox…", group: .receipts, icon: .close, isAvailable: \.hasMailboxes
+        ) { workspace in
+            workspace.chooseMailbox("Disconnect…") { workspace.disconnect($0) }
+        },
         AppAction(title: "Set the Composio key…", group: .receipts, icon: .settings) { $0.enterComposioKey() },
         AppAction(
             title: "Remove the Composio key…", group: .receipts, icon: .close,
@@ -27,8 +32,11 @@ extension Workspace {
     fileprivate var hasMailboxes: Bool { !library.scans.mailboxes.isEmpty }
 
     /// Asks which Mailbox, unless there is only one.
-    fileprivate func chooseMailbox(_ prompt: String, _ then: @escaping (ConnectedMailbox) -> Void) {
-        let mailboxes = library.scans.mailboxes
+    /// - Parameter mailboxes: those to choose from. Nil for all.
+    func chooseMailbox(
+        _ prompt: String, among mailboxes: [ConnectedMailbox]? = nil, _ then: @escaping (ConnectedMailbox) -> Void
+    ) {
+        let mailboxes = mailboxes ?? library.scans.mailboxes
         if mailboxes.count == 1 { return then(mailboxes[0]) }
         choose(
             prompt, mailboxes.map { mailbox in CommandItem(title: mailbox.address, icon: .mail) { then(mailbox) } })
@@ -54,11 +62,27 @@ extension Workspace {
         }
     }
 
-    func enterComposioKey() {
+    func disconnect(_ mailbox: ConnectedMailbox) {
         present { [self] in
-            ComposioKeyDialog(isReplacing: library.scans.hasComposioKey, close: self.dismiss)
+            DisconnectDialog(
+                mailbox: mailbox, disconnect: { try await self.library.scans.disconnect(mailbox.id) }, close: self.dismiss)
         }
     }
 
-    func removeComposioKey() { present { [self] in RemoveComposioKeyDialog(close: self.dismiss) } }
+    func enterComposioKey() {
+        present { [self] in
+            ComposioKeyDialog(
+                isReplacing: library.scans.hasComposioKey,
+                save: { key in
+                    try await self.library.scans.saveComposioKey(key)
+                    self.dismiss()
+                }, close: self.dismiss)
+        }
+    }
+
+    func removeComposioKey() {
+        present { [self] in
+            RemoveComposioKeyDialog(remove: self.library.scans.removeComposioKey, close: self.dismiss)
+        }
+    }
 }

@@ -55,6 +55,16 @@ extension View {
     }
 }
 
+/// The app's name at the top of the sidebar, which T3 Code sets tighter than other text.
+struct AppNameText: View {
+    var body: some View {
+        Text("Subsflow")
+            .textStyle(.small, .medium)
+            .kerning(-0.35)
+            .foregroundStyle(ThemeColor.sidebarForeground)
+    }
+}
+
 /// Sets the font, and spreads the rest of the line height evenly above and below each line, as CSS does.
 private struct TextStyle: ViewModifier {
     let size: TextSize

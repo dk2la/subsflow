@@ -6,7 +6,7 @@ import SwiftUI
 struct AppAction: Identifiable {
     /// Where it is listed in the command menu, the hotkey list and the menu bar.
     enum Group: CaseIterable {
-        case add, subscription, receipts, goTo, view, export, edit, help
+        case add, subscription, receipts, goTo, view, export, edit, settings, help
 
         var title: String {
             switch self {
@@ -17,6 +17,7 @@ struct AppAction: Identifiable {
             case .view: "View"
             case .export: "Export"
             case .edit: "Edit"
+            case .settings: "Settings"
             case .help: "Help"
             }
         }
@@ -44,7 +45,7 @@ extension AppAction {
     static let all: [AppAction] = {
         let actions =
             subscriptionActions + mergeActions + noticeActions + usageBasedServiceActions + mailboxActions + receiptActions
-            + goToActions + viewActions + generalActions
+            + goToActions + viewActions + settingsActions + generalActions
         assert(Set(actions.map(\.id)).count == actions.count, "Two actions have the same title.")
         let hotkeys = actions.flatMap(\.hotkeys)
         assert(Set(hotkeys).count == hotkeys.count, "Two actions have the same hotkey.")

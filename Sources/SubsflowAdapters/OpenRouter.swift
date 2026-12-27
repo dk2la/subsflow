@@ -46,6 +46,6 @@ public struct OpenRouter: OpenRouterService {
     }
 
     private func requests(_ key: Secret) -> OpenRouterRequests {
-        OpenRouterRequests(key: OpenRouterKey(key.value), send: send, wait: wait)
+        OpenRouterRequests(key: key, send: send, wait: wait)
     }
 }

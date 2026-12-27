@@ -27,7 +27,7 @@ struct SidebarRowStyle: ButtonStyle {
                         shape.fill(ThemeColor.rowHover)
                     }
                 }
-                .overlay { if style.isFocused { shape.strokeBorder(ThemeColor.primary.opacity(0.7)) } }
+                .overlay { if style.isFocused { shape.strokeBorder(ThemeColor.focusRing) } }
                 .contentShape(shape)
                 .onHover { isHovering = $0 }
         }
@@ -129,7 +129,7 @@ struct SidebarSearchField: View {
         .padding(.horizontal, 8)
         .frame(minHeight: 32)
         .background { if isFocused || isHovering { shape.fill(ThemeColor.rowHover) } }
-        .overlay { if isFocused { shape.strokeBorder(ThemeColor.primary.opacity(0.7)) } }
+        .overlay { if isFocused { shape.strokeBorder(ThemeColor.focusRing) } }
         .contentShape(shape)
         .onTapGesture { isFocused = true }
         .onHover { isHovering = $0 }

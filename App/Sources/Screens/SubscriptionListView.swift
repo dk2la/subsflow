@@ -15,10 +15,7 @@ struct SubscriptionListView: View {
         @Bindable var navigation = navigation
         VStack(spacing: 0) {
             TopBar(isLeading: true) {
-                Text("Subsflow")
-                    .textStyle(.small, .medium)
-                    .kerning(-0.35)
-                    .foregroundStyle(ThemeColor.sidebarForeground)
+                AppNameText()
                 Spacer(minLength: 0)
                 Button { navigation.page = .settings } label: { Icon(.settings) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
@@ -60,7 +57,7 @@ struct SubscriptionListView: View {
                 }
                 .onChange(of: workspace.searchRequest) { scroll.scrollTo(searchField) }
             }
-            if case .off(let reason) = library.syncStatus { SyncNotice(reason: reason) }
+            if case .off(let reason) = library.syncStatus { SyncProblem(reason: reason) }
         }
         .background { Rectangle().fill(ThemeColor.sidebar).ignoresSafeArea() }
         .onChange(of: workspace.rows) { workspace.forgetHiddenRows() }

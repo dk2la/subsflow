@@ -11,7 +11,10 @@ struct ActionCommands: Commands {
         CommandMenu("Subscription") { ActionItems(group: .subscription, workspace: workspace) }
         CommandMenu("Receipts") { ActionItems(group: .receipts, workspace: workspace) }
         CommandMenu("Go") { ActionItems(group: .goTo, workspace: workspace) }
-        CommandGroup(replacing: .appSettings) { ActionItem(action: .settings, workspace: workspace) }
+        CommandGroup(replacing: .appSettings) {
+            ActionItem(action: .settings, workspace: workspace)
+            Menu("Reading and Reminders") { ActionItems(group: .settings, workspace: workspace) }
+        }
         CommandGroup(before: .toolbar) {
             ActionItems(group: .view, workspace: workspace)
             Button("Command Menu") { workspace?.openCommandMenu() }

@@ -13,8 +13,9 @@ public struct MergedSubscriptions: Hashable, Sendable {
     public var countsBoth: Bool
     public var kept: Kept
 
-    /// Which of them the details that Receipts can change were kept from. Until the owner changes such a detail, it is
-    /// worked out from that one, so that a Receipt from before the merge still counts when it is found later.
+    /// Which of them the details that Receipts can change were kept from. They are worked out from that one, so that a
+    /// Receipt from before the merge still counts when it is found later. What the owner changed since comes on top. Nil
+    /// if what was saved with the merge counts, as an earlier version of the app did after a change.
     public struct Kept: Hashable, Sendable, Codable {
         public var price: Subscription.ID?
         public var interval: Subscription.ID?
@@ -29,12 +30,6 @@ public struct MergedSubscriptions: Hashable, Sendable {
     ) {
         self.ids = Set(ids).sorted { $0.uuidString < $1.uuidString }
         (self.day, self.countsBoth, self.kept) = (day, countsBoth, kept)
-    }
-
-    /// What the owner changed is no longer worked out from the ones it was merged from.
-    mutating func changed(price: Bool, renewalAndState: Bool) {
-        if price { kept.price = nil }
-        if renewalAndState { (kept.interval, kept.nextRenewal, kept.state) = (nil, nil, nil) }
     }
 }
 

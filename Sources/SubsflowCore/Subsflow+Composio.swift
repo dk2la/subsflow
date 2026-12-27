@@ -184,8 +184,3 @@ extension ComposioKeyError: LocalizedError {
 extension ConnectedMailbox {
     public var isThroughComposio: Bool { if case .composio = connection { true } else { false } }
 }
-
-extension Secret {
-    /// Without the spaces and line breaks that copying can add.
-    fileprivate var trimmed: Secret { Secret(value.trimmingCharacters(in: .whitespacesAndNewlines)) }
-}

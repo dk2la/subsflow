@@ -222,14 +222,21 @@ final class Scans {
 
     func details(of finding: Finding) -> FindingDetails { core.details(of: finding) }
 
-    func confirm(_ id: Finding.ID, as details: SubscriptionDetails, state: SubscriptionState) async throws {
-        try await core.confirm(id, as: details, state: state)
+    /// - Parameters:
+    ///   - finding: as the owner saw it.
+    ///   - day: the day of the newest Receipt's Charge. Nil if it is for none.
+    func confirm(
+        _ finding: Finding, as details: SubscriptionDetails, state: SubscriptionState, chargedOn day: CalendarDay?
+    ) async throws {
+        try await core.confirm(finding.id, as: details, state: state, chargedOn: day, seen: finding)
         await changed()
     }
 
     /// - Parameter amount: what the newest Receipt is for. Nil if it doesn't say.
-    func confirm(_ id: Finding.ID, as details: UsageBasedServiceDetails, amount: Money?) async throws {
-        try await core.confirm(id, as: details, amount: amount)
+    func confirm(
+        _ finding: Finding, as details: UsageBasedServiceDetails, amount: Money?, chargedOn day: CalendarDay?
+    ) async throws {
+        try await core.confirm(finding.id, as: details, amount: amount, chargedOn: day, seen: finding)
         await changed()
     }
 }

@@ -44,7 +44,7 @@ final class ScriptedOpenRouter: Sendable {
     func reader(key: String = key, model: String = model) -> OpenRouterReceiptReader {
         OpenRouterReceiptReader(
             requests: OpenRouterRequests(
-                key: OpenRouterKey(key), send: { try self.answer($0) },
+                key: Secret(key), send: { try self.answer($0) },
                 wait: { duration in self.state.withLock { $0.waits.append(duration) } }), model: model)
     }
 

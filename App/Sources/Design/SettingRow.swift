@@ -5,7 +5,6 @@ struct SettingRow<Control: View>: View {
     let title: String
     let detail: String
     @ViewBuilder let control: Control
-    @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
         HStack(spacing: 16) {
@@ -22,7 +21,6 @@ struct SettingRow<Control: View>: View {
             Spacer(minLength: 0)
             control
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 12)
+        .rowPadding()
     }
 }

@@ -15,7 +15,7 @@ actor IMAPConnection {
     private init(_ transport: any IMAPTransport) { self.transport = transport }
 
     /// Connects, signs in and opens All Mail read-only.
-    static func open(_ transport: any IMAPTransport, address: String, password: AppPassword) async throws
+    static func open(_ transport: any IMAPTransport, address: String, password: Secret) async throws
         -> IMAPConnection
     {
         let connection = IMAPConnection(transport)
@@ -58,7 +58,7 @@ actor IMAPConnection {
 
     // MARK: Opening
 
-    private func begin(address: String, password: AppPassword) async throws {
+    private func begin(address: String, password: Secret) async throws {
         guard let user = quoted(address) else {
             throw MailboxError.signInRefused("The Gmail address contains characters that can't be used.")
         }

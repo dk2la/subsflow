@@ -25,7 +25,18 @@ struct SubscriptionDraft {
     /// Nil when adding.
     private let original: SubscriptionDetails?
     /// What the Receipts say. Nil unless confirming a Finding.
-    private let suggested: FindingDetails?
+    private var suggested: FindingDetails?
+    /// The day of the newest Receipt's Charge. Nil if there is none to confirm. The suggested next renewal follows it, until
+    /// the owner chooses another one.
+    var chargeDay: CalendarDay? {
+        didSet {
+            guard let chargeDay, chargeDay != oldValue, let old = suggested else { return }
+            let new = old.charged(on: chargeDay)
+            suggested = new
+            let isUntouched = interval.flatMap { old.renewal(every: $0) }?.next == nextRenewal
+            if isUntouched, let next = interval.flatMap({ new.renewal(every: $0) })?.next { nextRenewal = next }
+        }
+    }
     /// True while the Receipts don't say when it renews and the owner hasn't chosen a day.
     private(set) var needsNextRenewal = false
 
@@ -47,7 +58,7 @@ struct SubscriptionDraft {
     init(editing subscription: Subscription, today: CalendarDay) {
         let details = subscription.details
         name = details.name
-        amount = Self.text(details.price.amount)
+        amount = details.price.typedAmount
         currency = details.price.currency
         intervalCount = String(details.renewal.interval.count)
         intervalUnit = details.renewal.interval.unit
@@ -69,7 +80,7 @@ struct SubscriptionDraft {
     /// - Parameter kind: what it was read as.
     init(confirming suggested: FindingDetails, kind: ReceiptItem.Kind, today: CalendarDay) {
         name = suggested.name
-        amount = suggested.price.flatMap { $0.amount > 0 ? Self.text($0.amount) : nil } ?? ""
+        amount = suggested.price.flatMap { $0.amount > 0 ? $0.typedAmount : nil } ?? ""
         currency = suggested.price?.currency ?? ""
         intervalCount = suggested.interval.map { String($0.count) } ?? ""
         intervalUnit = suggested.interval?.unit ?? .month
@@ -80,6 +91,16 @@ struct SubscriptionDraft {
         self.today = today
         original = nil
         self.suggested = suggested
+        chargeDay = suggested.chargeDay
+    }
+
+    /// Whether there is a Charge to confirm. A Trial has none yet.
+    var hasCharge: Bool { chargeDay != nil && (kind == .usageBased || state != .trial) }
+
+    var correctedChargeDay: CalendarDay? { hasCharge ? chargeDay : nil }
+
+    var chargeDayProblem: String? {
+        correctedChargeDay.map { $0 > today } == true ? "This day is still to come." : nil
     }
 
     var currencies: [String] { Money.currencies(keeping: knownPrice?.currency) }
@@ -106,26 +127,22 @@ struct SubscriptionDraft {
     var usageDetails: (details: UsageBasedServiceDetails, amount: Money?)? {
         let details = UsageBasedServiceDetails(name: name, category: category)
         guard details.problems.isEmpty else { return nil }
-        if amount.isEmpty { return isAmountOptional ? (details, nil) : nil }
+        if amount.isEmpty { return suggested?.canLeaveOutAmount == true ? (details, nil) : nil }
         guard let price, price.amount > 0, isCurrencyKnown else { return nil }
         return (details, price)
     }
 
-    var canSave: Bool { kind == .usageBased ? usageDetails != nil : details != nil }
+    var canSave: Bool { chargeDayProblem == nil && (kind == .usageBased ? usageDetails != nil : details != nil) }
 
     /// Whether the currency is typed, because the Receipts can have any, instead of chosen.
     var typesCurrency: Bool { suggested != nil }
 
     var currencyProblem: String? { currency.isEmpty || isCurrencyKnown ? nil : "Enter a code such as THB." }
 
-    /// What the Receipts gave stays as it is.
-    private var isCurrencyKnown: Bool {
-        !typesCurrency || currency == suggested?.price?.currency || Money.currency(typed: currency) != nil
-    }
+    private var isCurrencyKnown: Bool { suggested.map { $0.currency(typed: currency) != nil } ?? true }
 
-    /// Whether the Receipts were read. Otherwise everything is filled in by hand, and no detail is marked as missing.
-    private var wasRead: Bool { suggested.map { !$0.name.isEmpty } ?? false }
-    private var isAmountOptional: Bool { wasRead && (suggested?.price?.amount ?? 0) <= 0 }
+    /// If nothing was read, everything is filled in by hand, and no detail is marked as missing.
+    private var wasRead: Bool { suggested?.wasRead ?? false }
     var isRenewalMissing: Bool { needsNextRenewal && wasRead }
 
     /// Starts from the day the Receipts point to at the entered interval, or else from today.
@@ -148,12 +165,8 @@ struct SubscriptionDraft {
     }
 
     var nextRenewalProblem: String? {
-        // Only the date matters here, so the rest is made to be right.
-        let details = SubscriptionDetails(
-            name: "-", price: Money(1, currency), renewal: RenewalSchedule(every: .init(1, .month), next: nextRenewal),
-            category: category)
-        return details.problems(today: today, replacing: original).contains(.nextRenewal)
-            ? "This is more than a year ago." : nil
+        nextRenewal.canBeNextRenewal(today: today, replacing: original?.renewal.next)
+            ? nil : "This is more than a year ago."
     }
 
     var cancellationLinkProblem: String? { link == nil ? "Enter a web address such as example.com/cancel." : nil }
@@ -162,11 +175,11 @@ struct SubscriptionDraft {
 
     private var price: Money? {
         // An untouched amount stays exactly as it is, even one that couldn't be typed here.
-        if let knownPrice, amount == Self.text(knownPrice.amount) { return Money(knownPrice.amount, code) }
+        if let knownPrice, amount == knownPrice.typedAmount { return Money(knownPrice.amount, code) }
         return Money.amount(typed: amount).map { Money($0, code) }
     }
 
-    private var code: String { typesCurrency ? Money.currency(typed: currency) ?? currency : currency }
+    private var code: String { suggested?.currency(typed: currency) ?? currency }
 
     private var knownPrice: Money? { original?.price ?? suggested?.price }
 
@@ -174,12 +187,5 @@ struct SubscriptionDraft {
         let text = intervalCount.trimmingCharacters(in: .whitespaces)
         guard text.count <= 3 else { return nil }
         return Int(text).map { RenewalInterval($0, intervalUnit) }
-    }
-
-    /// With at least two decimals, unless it is a whole number: `850`, `34.50`.
-    private static func text(_ amount: Decimal) -> String {
-        let text = NSDecimalNumber(decimal: amount).description(withLocale: Locale(identifier: "en_US_POSIX"))
-        guard let point = text.firstIndex(of: ".") else { return text }
-        return text.distance(from: point, to: text.endIndex) == 2 ? text + "0" : text
     }
 }

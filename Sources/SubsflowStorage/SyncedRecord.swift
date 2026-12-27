@@ -17,18 +17,24 @@ protocol SyncedRecord: PersistentModel {
     var saved: Date { get set }
     /// Whether the owner deleted what the record is about. Not `deleted`, which the database uses itself.
     var removed: Bool { get set }
-    /// Whether it loses to a record that doesn't give way, even an older one. For what the app worked out by itself
-    /// and nothing the owner did.
-    var givesWay: Bool { get }
+    /// A higher one counts, even if it is older.
+    var standing: Standing { get }
+}
+
+enum Standing: Int {
+    /// The app worked it out by itself, and any other record knows better.
+    case givesWay
+    case usual
+    /// The owner confirmed what the app worked out.
+    case confirmed
 }
 
 extension SyncedRecord {
-    var givesWay: Bool { false }
+    var standing: Standing { .usual }
 
     /// Whether this record counts rather than another with the same key.
     func wins(over other: Self) -> Bool {
-        if givesWay != other.givesWay { return other.givesWay }
-        return (saved, writer) > (other.saved, other.writer)
+        (standing.rawValue, saved, writer) > (other.standing.rawValue, other.saved, other.writer)
     }
 }
 

@@ -151,6 +151,59 @@ import Testing
         }
     }
 
+    /// The Mac changed something else since, on the same day or later.
+    @Test(arguments: ["2027-01-10", "2027-01-15"])
+    func undoingTakesBackOnlyWhatThatStepChanged(day: String) async throws {
+        let core = try phone.open(on: "2027-01-10")
+        let id = try await core.add(rent(next: "2027-01-31")).id
+        var details = rent(900, next: "2027-01-31")
+        details.name = "Flat"
+        try await core.edit(id, details)
+        try iCloud.sync(phone, mac)
+
+        let other = try mac.open(on: day)
+        details.category = .work
+        try await other.edit(id, details)
+        try await other.setReminder(of: id, to: .daysBefore(3))
+        try await other.changeState(of: id, to: .cancelled)
+        try iCloud.sync(mac, phone)
+        try await core.undo()
+        try iCloud.sync(phone, mac)
+
+        for device in [phone, mac] {
+            let subscription = try #require(try await device.open(on: "2027-01-20").subscriptions()[id])
+            #expect(subscription.details.name == "Rent")
+            #expect(subscription.details.price == Money(850, "EUR"))
+            #expect(subscription.details.category == .work)
+            #expect(subscription.reminders.renewalDays == 3)
+            #expect(subscription.state == .cancelled)
+        }
+    }
+
+    @Test func undoingLeavesAloneWhatWasChangedSince() async throws {
+        let core = try phone.open(on: "2027-01-10")
+        let id = try await core.add(rent(next: "2027-01-31")).id
+        var details = rent(900, next: "2027-01-31")
+        details.name = "Flat"
+        try await core.edit(id, details)
+        let service = try await core.add(UsageBasedServiceDetails(name: "Cloudy", category: .work)).id
+        try await core.edit(service, UsageBasedServiceDetails(name: "Nimbus", category: .home))
+        try iCloud.sync(phone, mac)
+
+        let other = try mac.open(on: "2027-01-11")
+        details = rent(950, next: "2027-01-31")
+        details.name = "House"
+        try await other.edit(id, details)
+        try await other.edit(service, UsageBasedServiceDetails(name: "Nimbus", category: .aiTools))
+        try iCloud.sync(mac, phone)
+        try await core.undo()
+        #expect(
+            try await core.usageBasedServices()[service]?.details
+                == UsageBasedServiceDetails(name: "Cloudy", category: .aiTools))
+        for _ in 1...2 { try await core.undo() }
+        #expect(try await core.subscriptions()[id]?.details == details)
+    }
+
     /// The phone took the Charge back. When its renewal passes after all, the Mac can still save it.
     @Test func aChargeTakenBackOnOneDeviceCanReturnOnTheOther() async throws {
         let core = try phone.open(on: "2027-01-10")

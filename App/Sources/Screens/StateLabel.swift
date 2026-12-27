@@ -18,15 +18,6 @@ struct StateLabel: View {
 }
 
 extension SubscriptionState {
-    var name: String {
-        switch self {
-        case .trial: "Trial"
-        case .active: "Active"
-        case .cancelled: "Cancelled"
-        case .ended: "Ended"
-        }
-    }
-
     var color: ThemeColor {
         switch self {
         case .trial: .info

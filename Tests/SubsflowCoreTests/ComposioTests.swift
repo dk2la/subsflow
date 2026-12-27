@@ -362,22 +362,18 @@ private struct FullStorage: Storage {
     func disconnectMailbox(_ address: String) throws { throw Full() }
     func saveLastScan(of address: String, _ time: Date) throws { throw Full() }
     func scannedEmails() async -> [ScannedEmail] { await inner.scannedEmails() }
-    func save(_ email: ScannedEmail) throws { throw Full() }
+    func save(_ emails: [ScannedEmail]) throws { throw Full() }
+    func forgetSenders(of emails: Set<EmailReference>) throws { throw Full() }
     func subscriptions() async -> [Subscription] { await inner.subscriptions() }
     func save(_ subscription: Subscription) throws { throw Full() }
     func updateSubscription(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge]
-    ) throws -> Bool { throw Full() }
-    func updateSubscription(
-        _ id: Subscription.ID, deletingExpected charges: Set<Charge.ID>,
-        _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) throws -> Bool { throw Full() }
     func deleteSubscription(_ id: Subscription.ID) throws -> Bool { throw Full() }
     func deleteCharges(_ ids: Set<Charge.ID>) throws { throw Full() }
     func deleteUsageBasedService(_ id: UsageBasedService.ID) throws -> Bool { throw Full() }
     func charges() async -> [Charge] { await inner.charges() }
     func save(_ charge: Charge) throws { throw Full() }
-    func updateCharge(_ id: Charge.ID, _ change: @Sendable (inout Charge) -> Void) throws -> Bool { throw Full() }
     func usageBasedServices() async -> [UsageBasedService] { await inner.usageBasedServices() }
     func save(_ service: UsageBasedService) throws { throw Full() }
     func updateUsageBasedService(

@@ -5,7 +5,7 @@ import SwiftData
 /// A Subscription as it is stored. Released property names and meanings must not change, because CloudKit
 /// only allows adding to them.
 @Model
-final class StoredSubscription: SyncedRecord, StoresSources {
+final class StoredSubscription: SyncedRecord, StoresSource {
     var id = UUID()
     var writer = ""
     var saved = Date.distantPast
@@ -30,6 +30,8 @@ final class StoredSubscription: SyncedRecord, StoresSources {
     var sourceMailbox = ""
     var sourceFinding = ""
     var sourceCorrection = Data()
+    var sourceDismissedUntil: Date?
+    /// Any others that a merge added, as JSON. Empty if there are none.
     var otherSources = Data()
     /// The last day the owner decided each of these, such as `2027-01-31`.
     var priceDecided = ""
@@ -42,6 +44,8 @@ final class StoredSubscription: SyncedRecord, StoresSources {
     var mergedCountsBoth = false
     /// Which of them some details were kept from, as JSON.
     var mergedKept = Data()
+    /// What the owner decided after they started tracking it, as JSON. The details above are the ones it started with.
+    var ownerChanges = Data()
 
     init(id: UUID) { self.id = id }
 
@@ -53,7 +57,8 @@ final class StoredSubscription: SyncedRecord, StoresSources {
             let unit = RenewalInterval.Unit(rawValue: intervalUnit),
             let next = CalendarDay(nextRenewal),
             let category = SubsflowCore.Category(rawValue: category),
-            let state = SubscriptionState(rawValue: state)
+            let state = SubscriptionState(rawValue: state),
+            let changes = ownerChanges.isEmpty ? [] : try? JSONDecoder().decode([OwnerChange].self, from: ownerChanges)
         else { return nil }
         var subscription = Subscription(
             id: id,
@@ -68,6 +73,7 @@ final class StoredSubscription: SyncedRecord, StoresSources {
             decisions: decisions)
         subscription.sources = sources
         subscription.merged = merged
+        subscription.changes = changes
         return subscription
     }
 
@@ -117,6 +123,7 @@ final class StoredSubscription: SyncedRecord, StoresSources {
         priceDecided = subscription.decisions.price?.description ?? ""
         renewalDecided = subscription.decisions.renewal?.description ?? ""
         stateDecided = subscription.decisions.state?.description ?? ""
+        ownerChanges = subscription.changes.isEmpty ? Data() : (try? JSONEncoder().encode(subscription.changes)) ?? Data()
         mergedIDs = subscription.merged?.ids.map(\.uuidString).joined(separator: ",") ?? ""
         mergedOn = subscription.merged?.day.description ?? ""
         mergedCountsBoth = subscription.merged?.countsBoth ?? false
@@ -136,19 +143,11 @@ extension SwiftDataStorage {
     public func updateSubscription(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) throws -> Bool {
-        try updateSubscription(id, deletingExpected: [], change)
-    }
-
-    public func updateSubscription(
-        _ id: Subscription.ID, deletingExpected unwanted: Set<Charge.ID>,
-        _ change: @Sendable (inout Subscription) throws -> [Charge]
-    ) throws -> Bool {
         let records = try records(of: id)
         guard var subscription = records.current?.subscription else { return false }
         let charges = try change(&subscription)
         try write {
             try put(subscription, among: records)
-            try delete(unwanted) { $0.status == .expected }
             try insertMissing(charges)
         }
         return true

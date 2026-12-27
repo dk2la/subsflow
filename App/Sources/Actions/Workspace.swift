@@ -271,11 +271,12 @@ final class Workspace {
             do {
                 try await action()
             } catch {
-                let problem = error.localizedDescription
-                present { ProblemDialog(problem: problem, close: self.dismiss) }
+                show(problem: error.localizedDescription)
             }
         }
     }
+
+    func show(problem: String) { present { ProblemDialog(problem: problem, close: self.dismiss) } }
 }
 
 extension Finding {

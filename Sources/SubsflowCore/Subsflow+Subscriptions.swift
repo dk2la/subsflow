@@ -19,12 +19,36 @@ extension Subsflow {
         return subscription
     }
 
-    /// Replaces the details of a tracked Subscription.
-    public func edit(_ id: Subscription.ID, _ details: SubscriptionDetails) async throws {
+    /// Changes the details of a tracked Subscription.
+    /// - Parameter original: the details the owner started from. What they left as it was isn't changed, even if it is
+    ///   something else by now, such as a price that a Scan has found meanwhile.
+    public func edit(
+        _ id: Subscription.ID, _ details: SubscriptionDetails, from original: SubscriptionDetails? = nil
+    ) async throws {
         let change = try await update(id) { subscription, today in
-            subscription.details = try details.checked(today: today, replacing: subscription.details)
+            let current = subscription.details
+            subscription.details = try current.changed(from: original ?? current, to: details)
+                .checked(today: today, replacing: current)
         }
         await record(.edited, [change])
+    }
+}
+
+extension SubscriptionDetails {
+    /// These details with only what differs between two others.
+    fileprivate func changed(from old: SubscriptionDetails, to new: SubscriptionDetails) -> SubscriptionDetails {
+        var details = self
+        if new.name != old.name { details.name = new.name }
+        if new.price != old.price { details.price = new.price }
+        if new.category != old.category { details.category = new.category }
+        if new.cancellationLink != old.cancellationLink { details.cancellationLink = new.cancellationLink }
+        var renewal = new.renewal
+        renewal.interval = old.renewal.interval
+        // The day of the month belongs to the date.
+        if renewal != old.renewal { details.renewal = new.renewal }
+        details.renewal.interval =
+            new.renewal.interval == old.renewal.interval ? self.renewal.interval : new.renewal.interval
+        return details
     }
 }
 

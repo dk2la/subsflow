@@ -15,14 +15,17 @@ extension Scans {
     func details(of receipt: UnreadableReceipt) -> FindingDetails { core.details(of: receipt) }
 
     func confirm(
-        _ receipt: UnreadableReceipt, as details: SubscriptionDetails, state: SubscriptionState
+        _ receipt: UnreadableReceipt, as details: SubscriptionDetails, state: SubscriptionState,
+        chargedOn day: CalendarDay?
     ) async throws {
-        try await core.confirm(receipt, as: details, state: state)
+        try await core.confirm(receipt, as: details, state: state, chargedOn: day)
         await changed()
     }
 
-    func confirm(_ receipt: UnreadableReceipt, as details: UsageBasedServiceDetails, amount: Money) async throws {
-        try await core.confirm(receipt, as: details, amount: amount)
+    func confirm(
+        _ receipt: UnreadableReceipt, as details: UsageBasedServiceDetails, amount: Money, chargedOn day: CalendarDay?
+    ) async throws {
+        try await core.confirm(receipt, as: details, amount: amount, chargedOn: day)
         await changed()
     }
 }

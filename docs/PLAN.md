@@ -42,13 +42,18 @@ The key is shared by all your devices. The reader, the model and the automatic s
 - Receipts that couldn't be read can be filled in by hand. For something you already track, they count like any other receipt.
 - Receipts for subscriptions you already confirmed update them automatically. Price changes are flagged.
 - A Receipt counts for a renewal if it is at most a quarter of the interval away from it, and never more than two weeks: 7 days for a monthly renewal, 1 for a weekly one. One further away is a separate Charge, and the next renewal is counted from it.
-- Your own changes win over Receipts dated up to that day. Later Receipts change a price or interval only if they say something else than the Receipt before them.
+- An email that only announces a renewal changes its date and price, but is no Charge. The renewal stays "expected" until a receipt or you confirm it. An email counts as an announcement if it arrives at least a day before the day it names.
+- Before confirming you can correct all details, including the day of the Charge.
+- Your own changes win over Receipts dated up to that day. In a dialog, only what you changed counts as your change. Later Receipts change a price or interval only if they say something else than the Receipt before them.
 - The same service in two mailboxes counts as two subscriptions, and you can merge them. You choose which details to keep where they differ.
 - When you merge, two Charges of the same amount at most 3 days apart, one from each side, count as one, because it is most likely the same Charge seen in both mailboxes. For a weekly interval it is 1 day. Different amounts are always separate Charges. If both were really taken, you can say so while merging, and both stay. An expected Charge gives way to another one for the same renewal. The same goes for later Receipts.
 - One-time payments are ignored.
 
 ### Tracking
-- States: Trial, Active, Cancelled (still usable) and Ended. You cancel with the provider; the app records it and warns you if another charge arrives, until you have seen it.
+- States: Trial, Active, Cancelled (still usable) and Ended. You cancel with the provider; the app records it and warns you if another charge arrives, until you have seen it. A charge on the day you cancelled counts as one after it, unless its email arrived before, or it is the renewal that was due.
+- A period you paid for before cancelling stays usable to its end, whenever its receipt is found.
+- A new trial of an Ended subscription is shown to you. It stays Ended until you change it.
+- Undo takes back only what that step changed, and leaves alone what has been changed since, such as on another device.
 - Past charges are kept. A renewal with no receipt is marked "expected".
 - Reminders on the iPhone: 2 days before a trial ends and 7 days before a yearly renewal. Adjustable per subscription, and can be turned on for the Mac.
 - Currencies: taken from the receipt, typed as a code when you correct or fill in a receipt, or chosen by you (EUR or USD) when adding by hand. Nothing is converted.
@@ -98,7 +103,7 @@ Single-letter hotkeys are off while typing in a text field.
 ## How it is built
 - Swift and SwiftUI, one codebase, iOS 27 and macOS 27, English interface.
 - Data syncs through your private iCloud. There is no server of our own.
-- Passwords and keys are stored only in the Keychain and synced between your devices through iCloud Keychain. Email text is not stored, only the extracted details and a link to the original.
+- Passwords and keys are stored only in the Keychain and synced between your devices through iCloud Keychain. Email text is not stored, only the extracted details and a link to the original. The sender and subject of a receipt that couldn't be read are kept until it has been read, filled in or dismissed.
 
 ## Steps
 

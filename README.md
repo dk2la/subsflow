@@ -2,7 +2,33 @@
 
 # subsflow
 
-Created in [T3 Code](https://t3.codes).
+A personal iPhone and Mac app that finds Subscriptions in Gmail Receipts and keeps them in one list. Created in
+[T3 Code](https://t3.codes).
+
+- **Finds what you pay for.** It Scans the Gmail Mailboxes you connect, with an app password or through Composio, and
+  shows what it found for you to confirm, correct or dismiss. Later Receipts keep the list up to date and tell you about
+  price changes and Charges after cancelling.
+- **Tracks the rest too.** Add Subscriptions and Usage-based Services by hand. See totals per currency, past Charges, and
+  reminders before a Trial ends or a yearly renewal. There are widgets, links to cancellation pages and CSV export.
+- **Private.** There is no server of our own. Receipts are read by Apple's model on the device, unless you choose
+  OpenRouter with your own key. Data syncs through your private iCloud, and passwords stay in the Keychain. The app never
+  changes or deletes email.
+
+It needs iOS 27 or macOS 27, and is written in Swift and SwiftUI. [GLOSSARY.md](GLOSSARY.md) defines the terms,
+[docs/PLAN.md](docs/PLAN.md) says how the app behaves, and [App/DESIGN.md](App/DESIGN.md) how it looks and is put together.
+
+## Build the app
+
+You need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```sh
+cd App
+xcodegen generate
+open Subsflow.xcodeproj
+```
+
+Without any setup the app works on one device. [docs/ICLOUD.md](docs/ICLOUD.md) says how to set up iCloud sync, widgets
+and, on the Mac, connecting Mailboxes. `swift test` in the root folder runs the tests of everything but the screens.
 
 ## Detection tool
 

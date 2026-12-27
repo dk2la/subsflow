@@ -27,7 +27,7 @@ private struct ExportedItem {
     let kind: String
     let name: String
     let category: String
-    /// The addresses of the Mailboxes it was found in. Empty if the owner added it by hand.
+    /// The addresses of the Mailboxes it was found in, separated by commas. Empty if the owner added it by hand.
     let mailboxes: String
     /// Only a Subscription has these.
     var state = ""
@@ -42,10 +42,10 @@ private struct ExportedItem {
         id = subscription.id
         kind = "Subscription"
         name = details.name
-        category = details.category.exportName
-        mailboxes = exportText(of: subscription.sources)
-        state = subscription.state.exportName
-        price = details.price.amount.exportText
+        category = details.category.name
+        mailboxes = subscription.mailboxes.joined(separator: ", ")
+        state = subscription.state.name
+        price = details.price.amount.plainText
         currency = details.price.currency
         let count = details.renewal.interval.count
         interval = "\(count) \(details.renewal.interval.unit.rawValue)\(count == 1 ? "" : "s")"
@@ -57,8 +57,8 @@ private struct ExportedItem {
         id = service.id
         kind = "Usage-based Service"
         name = service.details.name
-        category = service.details.category.exportName
-        mailboxes = exportText(of: service.sources)
+        category = service.details.category.name
+        mailboxes = service.mailboxes.joined(separator: ", ")
     }
 
     static let header = [
@@ -74,12 +74,6 @@ private struct ExportedItem {
     }
 }
 
-/// Several Mailboxes share one cell, separated by commas.
-private func exportText(of sources: [ItemSource]) -> String {
-    var seen = Set<String>()
-    return sources.map(\.mailbox).filter { seen.insert($0).inserted }.joined(separator: ", ")
-}
-
 private let chargeHeader = ["Date", "Kind", "Name", "Amount", "Currency", "Status", "Category", "Mailbox"]
 
 /// Newest first, like the Charges in the app.
@@ -89,38 +83,9 @@ private func chargeRows(_ history: ChargeHistory, of items: [ExportedItem]) -> [
         .map { item, charge in
             [
                 .text(charge.day.description), .text(item.kind), .text(item.name),
-                .number(charge.amount.amount.exportText), .text(charge.amount.currency),
+                .number(charge.amount.amount.plainText), .text(charge.amount.currency),
                 .text(charge.status == .expected ? "Expected" : "Confirmed"), .text(item.category),
                 .text(item.mailboxes),
             ]
         }
-}
-
-extension Decimal {
-    /// Such as `1234.5`, whatever the device's region.
-    fileprivate var exportText: String {
-        NSDecimalNumber(decimal: self).description(withLocale: Locale(identifier: "en_US_POSIX"))
-    }
-}
-
-extension Category {
-    fileprivate var exportName: String {
-        switch self {
-        case .entertainment: "Entertainment"
-        case .work: "Work"
-        case .aiTools: "AI Tools"
-        case .home: "Home"
-        }
-    }
-}
-
-extension SubscriptionState {
-    fileprivate var exportName: String {
-        switch self {
-        case .trial: "Trial"
-        case .active: "Active"
-        case .cancelled: "Cancelled"
-        case .ended: "Ended"
-        }
-    }
 }

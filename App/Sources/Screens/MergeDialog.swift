@@ -179,11 +179,3 @@ extension ReminderChoices {
         return parts.isEmpty ? "Default" : parts.joined(separator: ", ")
     }
 }
-
-extension Subscription {
-    /// The addresses of the Mailboxes it was found in, each once.
-    var mailboxes: [String] {
-        var seen = Set<String>()
-        return sources.map(\.mailbox).filter { seen.insert($0).inserted }
-    }
-}

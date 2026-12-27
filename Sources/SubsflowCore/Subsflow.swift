@@ -60,14 +60,14 @@ public struct Subsflow: Sendable {
         let headers = try await mailbox.headers(in: interval)
             .filter { interval.contains($0.date) && seen.insert($0.id).inserted }
             .sorted { $0.date > $1.date }
-        let recorded = Set(try await storage.scannedEmails().filter { $0.mailbox == address }.map(\.emailID))
+        let recorded = Set(try await storage.scannedEmails().map(\.email))
 
         var report = ScanReport(emails: headers.count)
         var leftForLater: String?
         for (index, header) in headers.enumerated() {
             try Task.checkCancellation()
             onProgress(ScanProgress(done: index, total: headers.count))
-            if recorded.contains(header.id) {
+            if recorded.contains(EmailReference(address, header.id)) {
                 report.alreadyScanned += 1
                 continue
             }
@@ -98,6 +98,7 @@ public struct Subsflow: Sendable {
             try await storage.save(scanned)
         }
         onProgress(ScanProgress(done: headers.count, total: headers.count))
+        try await forgetSenders()
         // The Scan must not count as successful, or the next one might not reach these emails.
         if let leftForLater {
             throw ReceiptReaderError.notReady("Some Receipts couldn't be read for now. \(leftForLater)")
@@ -109,9 +110,7 @@ public struct Subsflow: Sendable {
     /// Findings, and so are a Subscription and a Usage-based Service from one company. Confirmed and
     /// dismissed ones are left out.
     public func findings() async throws -> [Finding] {
-        let sources = try await storage.subscriptions().flatMap(\.sources)
-            + storage.usageBasedServices().flatMap(\.sources)
-        let confirmed = Set(sources.map(\.findingID))
+        let confirmed = Set(try await trackedSources().map(\.findingID))
         return try await receiptsByFinding().filter { !confirmed.contains($0.key) }
             .map { Finding(id: $0, receipts: $1) }
             .sorted { $0.id < $1.id }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One notice to the owner before a Trial ends or a Subscription renews.
+/// One message to the owner before a Trial ends or a Subscription renews.
 public struct Reminder: Hashable, Sendable, Identifiable {
     public enum Event: Hashable, Sendable {
         case trialEnd

@@ -15,17 +15,17 @@ struct OpenRouterRequests: Sendable {
         var data: Value
     }
 
-    private let key: OpenRouterKey
+    private let key: Secret
     private let send: Send
     private let wait: Wait
 
-    init(key: OpenRouterKey) {
+    init(key: Secret) {
         let session = PrivateSession()
         self.init(key: key, send: session.send, wait: { try await Task.sleep(for: $0) })
     }
 
-    init(key: OpenRouterKey, send: @escaping Send, wait: @escaping Wait) {
-        self.key = key
+    init(key: Secret, send: @escaping Send, wait: @escaping Wait) {
+        self.key = key.trimmed
         self.send = send
         self.wait = wait
     }
@@ -92,15 +92,4 @@ extension OpenRouterFailure {
     func withoutEmail(_ message: String) -> ReceiptReaderError {
         .notReady(concernsOneEmail ? message : self.message)
     }
-}
-
-/// An OpenRouter API key. It can't be printed by accident.
-public struct OpenRouterKey: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-    let value: String
-
-    public init(_ text: String) { value = text.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    public var description: String { "<OpenRouter key>" }
-    public var debugDescription: String { description }
-    public var customMirror: Mirror { Mirror(self, children: [:]) }
 }

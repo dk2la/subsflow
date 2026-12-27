@@ -15,7 +15,7 @@ public actor ComposioMailbox: Mailbox {
     private var isChecked = false
 
     /// A Mailbox that was connected before.
-    public init(address: String, accountID: String, key: ComposioKey) {
+    public init(address: String, accountID: String, key: Secret) {
         self.init(address: address, accountID: accountID, client: ComposioClient(key: key))
     }
 

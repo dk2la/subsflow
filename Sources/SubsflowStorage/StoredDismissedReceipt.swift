@@ -16,22 +16,21 @@ final class StoredDismissedReceipt: SyncedRecord {
     var removed = false
 
     init(_ receipt: DismissedReceipt) {
-        mailbox = receipt.mailbox
-        emailID = receipt.emailID.hex
+        mailbox = receipt.email.mailbox
+        emailID = receipt.email.id.hex
         finding = receipt.findingID ?? ""
     }
 
-    var key: [String] { [mailbox, emailID, finding] }
+    var key: DismissedReceipt? {
+        GmailMessageID(hex: emailID).map {
+            DismissedReceipt(EmailReference(mailbox, $0), findingID: finding.isEmpty ? nil : finding)
+        }
+    }
 }
 
 extension SwiftDataStorage {
     public func dismissedReceipts() throws -> [DismissedReceipt] {
-        try current(StoredDismissedReceipt.self).compactMap { record in
-            GmailMessageID(hex: record.emailID).map {
-                DismissedReceipt(
-                    mailbox: record.mailbox, emailID: $0, findingID: record.finding.isEmpty ? nil : record.finding)
-            }
-        }
+        try current(StoredDismissedReceipt.self).compactMap(\.key)
     }
 
     public func dismiss(_ receipts: [DismissedReceipt]) throws { try save(receipts, areRestored: false) }
@@ -41,9 +40,10 @@ extension SwiftDataStorage {
     private func save(_ receipts: [DismissedReceipt], areRestored: Bool) throws {
         try write {
             for receipt in receipts {
-                let (mailbox, emailID, finding) = (receipt.mailbox, receipt.emailID.hex, receipt.findingID ?? "")
-                let records: [StoredDismissedReceipt] = try records(
-                    #Predicate { $0.mailbox == mailbox && $0.emailID == emailID && $0.finding == finding })
+                let id = receipt.email.id.hex
+                // The address may be written in another way.
+                let records: [StoredDismissedReceipt] = try records(#Predicate { $0.emailID == id })
+                    .filter { $0.key == receipt }
                 try put(among: records, new: StoredDismissedReceipt(receipt)) { $0.removed = areRestored }
             }
         }

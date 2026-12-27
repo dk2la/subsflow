@@ -5,7 +5,7 @@ import SwiftData
 /// A Usage-based Service as it is stored. Released property names and meanings must not change, because CloudKit
 /// only allows adding to them.
 @Model
-final class StoredUsageBasedService: SyncedRecord, StoresSources {
+final class StoredUsageBasedService: SyncedRecord, StoresSource {
     var id = UUID()
     var writer = ""
     var saved = Date.distantPast
@@ -16,7 +16,7 @@ final class StoredUsageBasedService: SyncedRecord, StoresSources {
     var sourceMailbox = ""
     var sourceFinding = ""
     var sourceCorrection = Data()
-    var otherSources = Data()
+    var sourceDismissedUntil: Date?
 
     init(id: UUID) { self.id = id }
 
@@ -26,14 +26,14 @@ final class StoredUsageBasedService: SyncedRecord, StoresSources {
     var service: UsageBasedService? {
         guard let category = SubsflowCore.Category(rawValue: category) else { return nil }
         var service = UsageBasedService(id: id, details: UsageBasedServiceDetails(name: name, category: category))
-        service.sources = sources
+        service.source = source
         return service
     }
 
     func update(from service: UsageBasedService) {
         name = service.details.name
         category = service.details.category.rawValue
-        sources = service.sources
+        source = service.source
     }
 }
 
