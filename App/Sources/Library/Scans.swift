@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import SubsflowCore
 
@@ -11,6 +12,17 @@ final class Scans {
         case scanning(ScanProgress?)
     }
 
+    struct Problem {
+        let text: String
+        /// The password, key or sign-in was refused or is missing, so waiting won't help.
+        let needsOwner: Bool
+
+        init(_ error: any Error) {
+            text = error.localizedDescription
+            needsOwner = if case MailboxError.signInRefused = error { true } else { false }
+        }
+    }
+
     private(set) var mailboxes: [ConnectedMailbox] = []
     private(set) var findings: [Finding] = []
     private(set) var unreadable: [UnreadableReceipt] = []
@@ -19,7 +31,9 @@ final class Scans {
     /// What each Mailbox is doing, by address. Those that do nothing are missing.
     private(set) var activity: [ConnectedMailbox.ID: Activity] = [:]
     /// Why the last Scan of each Mailbox stopped, by address.
-    private(set) var problems: [ConnectedMailbox.ID: String] = [:]
+    private(set) var problems: [ConnectedMailbox.ID: Problem] = [:]
+    /// Access that is no longer used but couldn't be given up, until the owner has seen it.
+    private(set) var leftovers: [LeftoverAccess] = []
     /// Loads everything on screen again after a change.
     @ObservationIgnored var changed: () async -> Void = {}
     @ObservationIgnored private var tasks: [ConnectedMailbox.ID: Task<Void, Never>] = [:]
@@ -50,18 +64,43 @@ final class Scans {
 
     /// Returns the address the Mailbox is listed under.
     func connect(_ address: String, appPassword: Secret) async throws -> ConnectedMailbox.ID {
-        let mailbox = try await core.connect(address, appPassword: appPassword)
-        problems[mailbox.id] = nil
+        await finish(try await core.connect(address, appPassword: appPassword))
+    }
+
+    /// Returns the address the Mailbox is listed under. Cancel the task to stop waiting for the owner.
+    /// - Parameter key: nil to use the Composio key there is.
+    func connectThroughComposio(
+        _ address: String, key: Secret?, openSignIn: @Sendable (URL) async throws -> Void
+    ) async throws -> ConnectedMailbox.ID {
+        await finish(try await core.connectThroughComposio(address, key: key, openSignIn: openSignIn))
+    }
+
+    private func finish(_ change: MailboxChange) async -> ConnectedMailbox.ID {
+        problems[change.mailbox.id] = nil
+        leftovers += change.leftovers
         await changed()
-        return mailbox.id
+        return change.mailbox.id
     }
 
     func disconnect(_ address: ConnectedMailbox.ID) async throws {
         stop(address)
-        try await core.disconnect(address)
+        leftovers += try await core.disconnect(address)
         problems[address] = nil
         await changed()
     }
+
+    func dismiss(_ leftover: LeftoverAccess) { leftovers.removeAll { $0 == leftover } }
+
+    // MARK: The Composio key
+
+    func hasComposioKey() async throws -> Bool { try await core.hasComposioKey() }
+
+    func saveComposioKey(_ key: Secret) async throws {
+        try await core.saveComposioKey(key)
+        await changed()
+    }
+
+    func removeComposioKey() async throws { try await core.removeComposioKey() }
 
     // MARK: Scans
 
@@ -74,6 +113,7 @@ final class Scans {
         let previous = lastTask
         let task = Task {
             await previous?.value
+            let connection = mailboxes.first { $0.id == address }?.connection
             do {
                 try Task.checkCancellation()
                 activity[address] = .scanning(nil)
@@ -82,7 +122,9 @@ final class Scans {
                 }
             } catch {
                 // Stopped by the owner, however the connection reported it.
-                if !Task.isCancelled { problems[address] = error.localizedDescription }
+                // Or the owner switched the connection meanwhile, which ends the old one.
+                let hasSwitched = connection != mailboxes.first { $0.id == address }?.connection
+                if !Task.isCancelled, !hasSwitched { problems[address] = Problem(error) }
             }
             activity[address] = nil
             tasks[address] = nil

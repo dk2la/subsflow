@@ -22,6 +22,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     ReminderSettings()
+                    ComposioSettings()
                 }
                 .padding(20)
                 .frame(maxWidth: Metrics.contentMaxWidth)

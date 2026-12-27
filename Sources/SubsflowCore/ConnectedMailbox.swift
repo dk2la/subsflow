@@ -17,15 +17,19 @@ public struct ConnectedMailbox: Hashable, Sendable, Identifiable {
     }
 }
 
-/// How a Mailbox is reached, chosen for each one. The raw values are stored, so they never change.
-public enum MailboxConnection: String, Hashable, Sendable {
+/// How a Mailbox is reached, chosen for each one.
+public enum MailboxConnection: Hashable, Sendable {
     /// IMAP with an app password. Only the owner's devices hold the access.
     case appPassword
+    /// Google's sign-in through Composio, whose servers hold the access. The account is Composio's id for it, which is
+    /// useless without the API key, so it isn't a secret.
+    case composio(account: String)
 
     /// The password or key it needs.
     func secretKey(for address: String) -> SecretKey {
         switch self {
         case .appPassword: .appPassword(address)
+        case .composio: .composioKey
         }
     }
 }
@@ -34,6 +38,36 @@ public enum MailboxConnection: String, Hashable, Sendable {
 public protocol MailboxConnector: Sendable {
     /// Returns the Mailbox without checking yet whether it can be reached. The core closes it after use.
     func open(_ mailbox: ConnectedMailbox, secret: Secret) async throws -> any Mailbox
+
+    /// Throws `MailboxError` if Composio doesn't accept the API key.
+    func checkComposioKey(_ key: Secret) async throws
+
+    /// Returns the Composio account that reads the Mailbox with this address: one that works already, or a new one once
+    /// the owner has signed in with Google. If it throws, it has left no new account with Composio, or says so.
+    /// - Parameter openSignIn: shows the page to the owner and returns without waiting for them.
+    func signInThroughComposio(
+        to address: String, key: Secret, openSignIn: @Sendable (URL) async throws -> Void
+    ) async throws -> String
+
+    /// Deletes an account from Composio.
+    /// - Parameter revoking: whether Google should also take back the permission. That ends every Composio connection
+    ///   to the same Google account.
+    func removeFromComposio(_ account: String, key: Secret, revoking: Bool) async throws
+}
+
+/// For connectors that don't know Composio.
+extension MailboxConnector {
+    public func checkComposioKey(_ key: Secret) async throws { throw Self.noComposio }
+
+    public func signInThroughComposio(
+        to address: String, key: Secret, openSignIn: @Sendable (URL) async throws -> Void
+    ) async throws -> String { throw Self.noComposio }
+
+    public func removeFromComposio(_ account: String, key: Secret, revoking: Bool) async throws {
+        throw Self.noComposio
+    }
+
+    private static var noComposio: MailboxError { .unreachable("Composio can't be used here.") }
 }
 
 /// For uses of the core that connect no Mailboxes, such as the Mac tool.
