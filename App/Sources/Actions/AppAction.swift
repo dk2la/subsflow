@@ -43,7 +43,8 @@ extension AppAction {
     /// Every action. A feature lists its own in one array and adds that array here.
     static let all: [AppAction] = {
         let actions =
-            subscriptionActions + usageBasedServiceActions + receiptActions + goToActions + viewActions + generalActions
+            subscriptionActions + usageBasedServiceActions + mailboxActions + receiptActions + goToActions + viewActions
+            + generalActions
         assert(Set(actions.map(\.id)).count == actions.count, "Two actions have the same title.")
         let hotkeys = actions.flatMap(\.hotkeys)
         assert(Set(hotkeys).count == hotkeys.count, "Two actions have the same hotkey.")

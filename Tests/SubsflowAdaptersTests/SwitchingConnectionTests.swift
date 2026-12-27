@@ -62,4 +62,28 @@ import Testing
         #expect(second.receipts.isEmpty && second.alreadyScanned == 1)
         #expect(try await core.findings().map(\.receipts.count) == [1])
     }
+
+    /// Through the app's own connector, with a made-up Composio project.
+    @Test func aMailboxIsConnectedScannedAndDisconnectedThroughComposio() async throws {
+        let composio = FakeComposio {
+            ($0.addresses, $0.statuses) = ([:], [:])
+            $0.nextAccount = ("ca_new", "owner@example.com", ["INITIATED", "ACTIVE"])
+            $0.messages = [
+                .init(
+                    id: "11bdfc5cae0c8191", internalDate: "1796092200000",
+                    headers: [("From", "billing@streamly.example"), ("Subject", "Your receipt")], source: source)
+            ]
+        }
+        let core = Subsflow(
+            reader: Reader(), storage: InMemoryStorage(), connector: GmailConnector { _ in composio.client() },
+            secrets: InMemorySecrets())
+
+        try await core.connectThroughComposio("owner@example.com", key: Secret("ak_secret")) { _ in }
+        #expect(try await core.mailboxes().map(\.connection) == [.composio(account: "ca_new")])
+        #expect(try await core.scan("owner@example.com", range).receipts.count == 1)
+
+        #expect(try await core.disconnect("owner@example.com").isEmpty)
+        #expect(composio.requests.last?.name == "DELETE connected_accounts/ca_new")
+        #expect(composio.requests.last?.query == ["revoke_on_delete": "true"])
+    }
 }

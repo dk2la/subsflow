@@ -168,8 +168,11 @@ struct ComposioClient: Sendable {
         return (url, link.connected_account_id)
     }
 
-    func delete(account: String) async throws {
-        _ = try await once("DELETE", "connected_accounts/\(account)", body: nil as Bool?)
+    /// - Parameter revoking: whether Composio should also ask Google to take back the permission, which otherwise stays.
+    ///   Google does so for all of Composio's connections to the same Google account.
+    func delete(account: String, revoking: Bool) async throws {
+        let query = revoking ? ["revoke_on_delete": "true"] : [:]
+        _ = try await once("DELETE", "connected_accounts/\(account)", query: query, body: nil as Bool?)
     }
 
     func status(of account: String) async throws -> AccountStatus {
@@ -282,8 +285,10 @@ struct ComposioClient: Sendable {
     }
 
     /// Sends a request that isn't repeated, because it changes something in the owner's Composio project.
-    private func once(_ method: String, _ path: String, body: (some Encodable)?) async throws -> Data {
-        switch try await answer(method, path, body: body.map { try JSONEncoder().encode($0) }) {
+    private func once(
+        _ method: String, _ path: String, query: [String: String] = [:], body: (some Encodable)?
+    ) async throws -> Data {
+        switch try await answer(method, path, query: query, body: body.map { try JSONEncoder().encode($0) }) {
         case .ok(let data): return data
         case .limited: throw Self.limited
         case .rejected(let status): throw Self.unexpected(status)

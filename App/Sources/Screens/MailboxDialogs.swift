@@ -1,73 +1,6 @@
 import SubsflowCore
 import SwiftUI
 
-/// Connects a Mailbox with an app password, or gives a connected one a new password.
-struct ConnectMailboxDialog: View {
-    /// Nil for a new Mailbox.
-    let address: ConnectedMailbox.ID?
-    /// Goes on by itself if it succeeds, and what it throws is shown here.
-    let connect: (String, Secret) async throws -> Void
-    let close: () -> Void
-    @State private var typedAddress = ""
-    @State private var password = ""
-    @State private var isConnecting = false
-    @State private var problem: String?
-
-    var body: some View {
-        ThemeDialog(
-            title: address == nil ? "Connect a Mailbox" : "New app password",
-            message: address.map { "For \($0)." }
-                ?? "With an app password, only your devices hold the access. Subsflow uses it only to read email.",
-            actions: [
-                DialogAction(title: "Cancel", perform: close),
-                DialogAction(
-                    title: isConnecting ? "Checking…" : address == nil ? "Connect" : "Save", variant: .primary,
-                    isDisabled: isConnecting || password.isEmpty || (address ?? typedAddress).isEmpty, perform: submit),
-            ],
-            close: close
-        ) {
-            if address == nil {
-                LabeledField(label: "Gmail address") {
-                    ThemeTextField(label: "Gmail address", text: $typedAddress, startsFocused: true)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                }
-            }
-            LabeledField(label: "App password") {
-                ThemeTextField(
-                    label: "App password", text: $password, startsFocused: address != nil, isSecret: true)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                NoteText(
-                    text: "An app password is 16 letters that Google makes for one app. It needs 2-Step Verification. "
-                        + "It is kept in the Keychain and synced through iCloud Keychain.")
-                Link("Create one in your Google account", destination: Self.appPasswords)
-                    .textStyle(.small, .medium)
-                    .foregroundStyle(ThemeColor.primary)
-            }
-            if let problem { ProblemText(text: problem) }
-        }
-    }
-
-    private static let appPasswords = URL(string: "https://myaccount.google.com/apppasswords")!
-
-    private func submit() {
-        guard !isConnecting else { return }
-        (isConnecting, problem) = (true, nil)
-        Task {
-            do {
-                try await connect(address ?? typedAddress, Secret(password))
-            } catch {
-                problem = error.localizedDescription
-            }
-            isConnecting = false
-        }
-    }
-}
-
 /// Asks how far back to Scan.
 struct ScanRangeDialog: View {
     let address: ConnectedMailbox.ID
@@ -105,18 +38,24 @@ struct ScanRangeDialog: View {
 }
 
 struct DisconnectDialog: View {
-    let address: ConnectedMailbox.ID
+    let mailbox: ConnectedMailbox
     let disconnect: () async throws -> Void
     let close: () -> Void
     @State private var problem: String?
+    @State private var isDisconnecting = false
 
     var body: some View {
         ThemeDialog(
-            title: "Disconnect this Mailbox?", message: address,
+            title: "Disconnect this Mailbox?", message: mailbox.address,
             actions: [
                 DialogAction(title: "Cancel", perform: close),
-                DialogAction(title: "Disconnect", variant: .primary) {
+                DialogAction(
+                    title: isDisconnecting ? "Disconnecting…" : "Disconnect", variant: .primary,
+                    isDisabled: isDisconnecting
+                ) {
+                    isDisconnecting = true
                     Task {
+                        defer { isDisconnecting = false }
                         do {
                             try await disconnect()
                             close()
@@ -128,9 +67,11 @@ struct DisconnectDialog: View {
             ],
             close: close
         ) {
-            NoteText(
-                text: "Subsflow stops Scanning it and forgets its app password on all your devices. "
-                    + "Everything already found stays.")
+            NoteText(text: "Subsflow stops Scanning it. Everything already found stays.")
+            OldAccessNote(connection: mailbox.connection)
+            if mailbox.isThroughComposio {
+                NoteText(text: "Your Composio key stays in the Keychain. You can remove it in Settings.")
+            }
             if let problem { ProblemText(text: problem) }
         }
     }

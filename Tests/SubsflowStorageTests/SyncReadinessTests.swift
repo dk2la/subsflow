@@ -42,7 +42,7 @@ import Testing
                 "StoredUsageBasedService": sync.union(["id", "name", "category", "sourceMailbox", "sourceFinding"]),
                 "StoredCharge": sync.union(["id", "itemID", "day", "amount", "currency", "status"]),
                 "StoredScannedEmail": sync.union(["mailbox", "emailID", "outcome"]),
-                "StoredMailbox": sync.union(["address", "connection"]),
+                "StoredMailbox": sync.union(["address", "connection", "composioAccount"]),
                 "StoredLastScan": sync.union(["address", "time"]),
                 "StoredDismissedReceipt": sync.union(["mailbox", "emailID", "finding"]),
             ])

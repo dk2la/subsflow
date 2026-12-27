@@ -142,8 +142,9 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
 - `Library.openRouter` holds how this device reads Receipts, the OpenRouter settings, and the Receipts being sent one by
   one. Its settings are the group `ReadingSettingsGroup`.
 - To try Mailboxes and the review list without an account or Apple Intelligence, also set `SUBSFLOW_FAKE_GMAIL=1`.
-  Any address works with any app password except `wrong`, and one that starts with `broken` connects but can't be
-  Scanned. OpenRouter is made up too: it takes any key except `wrong`, reads the Thai Receipt and fails on the Russian
+  Any address works with any app password or Composio key except `wrong`. Composio's sign-in opens example.com and
+  succeeds after a few seconds. What an address starts with makes something go wrong: `broken` can't be Scanned,
+  `ended` loses its connection, `slow` takes a minute to sign in, and `kept` can't be removed from Composio. OpenRouter is made up too: it takes any key except `wrong`, reads the Thai Receipt and fails on the Russian
   one. This is left out of release builds.
 
 ## Widgets

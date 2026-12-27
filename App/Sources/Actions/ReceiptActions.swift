@@ -4,7 +4,6 @@ import SwiftUI
 extension AppAction {
     /// Mailboxes, their Scans and the review list.
     static let receiptActions: [AppAction] = [
-        AppAction(title: "Connect a Mailbox…", group: .receipts, icon: .plus) { $0.connectMailbox() },
         AppAction(
             title: "Scan now", group: .receipts, icon: .mail,
             isAvailable: { !$0.idleMailboxes.isEmpty }
@@ -66,16 +65,6 @@ extension Workspace {
         if let focusedEmail { openInBrowser(focusedEmail) }
     }
 
-    /// The first Scan needs a time range, so that is the next question.
-    func connectMailbox() {
-        let scans = library.scans
-        present { [self] in
-            ConnectMailboxDialog(
-                address: nil, connect: { self.askScanRange(of: [try await scans.connect($0, appPassword: $1)]) },
-                close: self.dismiss)
-        }
-    }
-
     /// Scans every Mailbox, and shows how far it is. Asks how far back to go for those not Scanned yet.
     fileprivate func scanNow() {
         let mailboxes = idleMailboxes
@@ -85,7 +74,7 @@ extension Workspace {
     }
 
     /// Asks for one Mailbox after another.
-    private func askScanRange(of addresses: ArraySlice<ConnectedMailbox.ID>) {
+    func askScanRange(of addresses: ArraySlice<ConnectedMailbox.ID>) {
         guard let address = addresses.first else { return dismiss() }
         present { [self] in
             ScanRangeDialog(

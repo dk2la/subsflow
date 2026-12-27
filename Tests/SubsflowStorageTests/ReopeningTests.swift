@@ -128,6 +128,20 @@ import Testing
         #expect(try await open().findings() == findings)
     }
 
+    @Test func aMailboxKeepsItsConnectionAndLastScanWhenItSwitches() async throws {
+        func storage() throws -> SwiftDataStorage { try SwiftDataStorage(url: folder.appending(path: "Subsflow.store")) }
+        let lastScan = CalendarDay("2026-12-26")!.date
+        try await storage().connectMailbox("owner@example.com", through: .composio(account: "ca_1"))
+        try await storage().saveLastScan(of: "owner@example.com", lastScan)
+        for connection in [MailboxConnection.composio(account: "ca_1"), .appPassword, .composio(account: "ca_2")] {
+            try await storage().connectMailbox("owner@example.com", through: connection)
+            #expect(
+                try await storage().mailboxes() == [
+                    ConnectedMailbox(address: "owner@example.com", connection: connection, lastScan: lastScan)
+                ])
+        }
+    }
+
     @Test func aConnectedMailboxAndItsLastScanAreStillThere() async throws {
         let secrets = InMemorySecrets()
         func core() throws -> Subsflow { try open(connector: OneEmailConnector(), secrets: secrets) }
