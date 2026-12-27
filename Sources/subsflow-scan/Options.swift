@@ -5,25 +5,30 @@ struct UsageError: LocalizedError {
     var errorDescription: String?
 }
 
-/// The command line. There is deliberately no option for the password: arguments end up in the shell history
-/// and are visible to other processes.
+/// The command line. There is deliberately no option for the password or API key: arguments end up in the
+/// shell history and are visible to other processes.
 struct Options {
     static let usage = """
         Finds Subscriptions and Usage-based Services in the Receipts of a Gmail Mailbox. Only reads email.
 
-        Usage: subsflow-scan [--address <gmail address>] [--days <number> | --from <date> [--to <date>]]
+        Usage: subsflow-scan [--address <gmail address>] [--composio] [--days <number> | --from <date> [--to <date>]]
 
           --address   The Gmail address. Asked for if left out.
+          --composio  Sign in with Google through Composio instead of using an app password.
           --days      Scan the last so many days. The default is 30.
           --from      Scan from this day, as YYYY-MM-DD.
           --to        Up to and including this day. The default is today.
 
         The app password is asked for and not shown or saved. Create one at
         https://myaccount.google.com/apppasswords
+
+        With --composio it asks for your Composio project API key in the same way. Composio's servers then hold
+        the access to the Mailbox, and emails pass through them.
         """
 
     var address: String?
     var range = ScanRange.last(days: 30)
+    var usesComposio = false
     var wantsHelp = false
 
     init(_ arguments: [String]) throws {
@@ -33,6 +38,10 @@ struct Options {
             if name == "--help" || name == "-h" {
                 wantsHelp = true
                 return
+            }
+            if name == "--composio" {
+                usesComposio = true
+                continue
             }
             guard ["--address", "--days", "--from", "--to"].contains(name) else {
                 // The argument isn't repeated, in case it is a password.

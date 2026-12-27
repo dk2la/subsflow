@@ -19,3 +19,41 @@ swift run subsflow-scan --address you@example.com --days 90
 
 It asks for the app password without showing it. `--help` lists the other options. The output describes real
 purchases, so don't commit it or paste it into an issue.
+
+### Through Composio
+
+Add `--composio` to sign in with Google instead of using an app password. It needs the project API key of a
+free [Composio](https://dashboard.composio.dev) account.
+
+```sh
+swift run subsflow-scan --address you@example.com --days 30 --composio
+```
+
+It asks for the key without showing it, then opens Google's sign-in in the browser. Choose the same address:
+any other is refused and disconnected. The next Scan uses the same connection, without signing in again.
+
+Composio's servers hold the access, which covers the whole Mailbox, and emails pass through them. Subsflow only
+reads. To end the access, delete the connected account in Composio.
+
+Each email in the time range is at least one request. Composio's plan limits requests a month, and Gmail allows
+about 300 emails a minute, so start with a short range.
+
+## Test both connections
+
+`swift test` skips the test that compares the two connections, because it needs a real Mailbox. It checks that
+both return the same emails with the same Gmail message ids, and it only reads. To run it, save the app password
+and the Composio API key in the Keychain once. Each command asks for the value without showing it:
+
+```sh
+security add-generic-password -s subsflow-connection-test -a app-password -w
+security add-generic-password -s subsflow-connection-test -a composio-key -w
+```
+
+Then run the test, and allow it to read the two items when macOS asks:
+
+```sh
+SUBSFLOW_TEST_MAILBOX=you@example.com swift test --filter SubsflowConnectionTests
+```
+
+It compares the last 7 days. Set `SUBSFLOW_TEST_DAYS` for another number. A failure shows only counts, never
+email.

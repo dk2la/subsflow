@@ -25,8 +25,17 @@ struct ScanTool {
         try await reader.checkReady()
 
         let address = try options.address ?? ask("Gmail address: ", isSecret: false)
-        let password = AppPassword(try ask("App password (not shown): ", isSecret: true))
-        let mailbox = IMAPMailbox(address: address, password: password)
+        let mailbox: any Mailbox
+        var close: () async -> Void = {}
+        if options.usesComposio {
+            let key = ComposioKey(try ask("Composio API key (not shown): ", isSecret: true))
+            mailbox = try await connectThroughComposio(address: address, key: key)
+        } else {
+            let password = AppPassword(try ask("App password (not shown): ", isSecret: true))
+            let gmail = IMAPMailbox(address: address, password: password)
+            mailbox = gmail
+            close = { await gmail.close() }
+        }
         let core = Subsflow(reader: reader, storage: InMemoryStorage())
 
         let result: Result<ScanReport, any Error>
@@ -35,7 +44,7 @@ struct ScanTool {
         } catch {
             result = .failure(error)
         }
-        await mailbox.close()
+        await close()
         clearProgress()
 
         // If the Scan stopped half-way, what it had read by then is still worth showing.
@@ -54,7 +63,7 @@ struct ScanTool {
         defer { memset_s(&buffer, buffer.count, 0, buffer.count) }
         let flags = RPP_REQUIRE_TTY | (isSecret ? RPP_ECHO_OFF : RPP_ECHO_ON)
         guard readpassphrase(question, &buffer, buffer.count, flags) != nil else {
-            throw UsageError(errorDescription: "Run this in a terminal, so that it can ask for the app password.")
+            throw UsageError(errorDescription: "Run this in a terminal, so that it can ask for the password or API key.")
         }
         let answer = String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)

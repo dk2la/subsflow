@@ -17,5 +17,7 @@ let package = Package(
         .executableTarget(name: "subsflow-scan", dependencies: ["SubsflowCore", "SubsflowAdapters"]),
         .testTarget(name: "SubsflowCoreTests", dependencies: ["SubsflowCore"]),
         .testTarget(name: "SubsflowAdaptersTests", dependencies: ["SubsflowCore", "SubsflowAdapters"]),
+        // Needs a real Mailbox and credentials. Skipped unless asked for: see the README.
+        .testTarget(name: "SubsflowConnectionTests", dependencies: ["SubsflowCore", "SubsflowAdapters"]),
     ]
 )
