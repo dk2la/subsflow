@@ -84,6 +84,20 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
   Any address works with any app password except `wrong`, and one that starts with `broken` connects but can't be
   Scanned. This is left out of release builds.
 
+## Widgets
+
+The widget is the target `SubsflowWidget`, in `Widget`. It is a separate process and never opens the store, because a
+second process there could disturb syncing. Instead `Library` hands every change to `WidgetUpdater`, which saves a
+`RenewalForecast` as a small file in the App Group. The store stays where it is.
+
+- The core decides what the widget lists. `RenewalForecast.days` works out the coming days, so a passed renewal moves
+  on without the app.
+- The widget compiles the files it needs from `Sources`, listed in `project.yml`. Add a file there when it needs more.
+- The small widget shows one Subscription, because the system gives it only one link. The others show as many as fit.
+- Own choices: T3 Code has no widgets. They use the `card` colour and the list's text styles, and the end of a Trial is
+  in the Trial's status colour.
+- A store set with `SUBSFLOW_STORE` never reaches the widget. A build without an App Group shows "Not set up".
+
 ## Build
 
 ```sh

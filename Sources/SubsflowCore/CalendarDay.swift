@@ -58,6 +58,13 @@ extension CalendarDay {
         return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
     }
 
+    /// The moment this day begins in a time zone. Usually midnight, unless the clocks change then.
+    func start(in timeZone: TimeZone) -> Date {
+        var calendar = Self.calendar
+        calendar.timeZone = timeZone
+        return calendar.startOfDay(for: date(at: 12, in: timeZone))
+    }
+
     func adding(days: Int) -> CalendarDay {
         CalendarDay(Self.calendar.date(byAdding: .day, value: days, to: date)!, in: .gmt)
     }

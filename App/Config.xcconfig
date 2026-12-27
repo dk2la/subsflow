@@ -2,7 +2,9 @@
 // xcodebuild. docs/ICLOUD.md says how to set up syncing.
 SUBSFLOW_BUNDLE_ID = com.example.subsflow
 SUBSFLOW_ICLOUD_CONTAINER = iCloud.$(SUBSFLOW_BUNDLE_ID)
-// YES asks for the iCloud entitlements, which need a paid developer team.
+// Where the app leaves the next renewals for its widget.
+SUBSFLOW_APP_GROUP = group.$(SUBSFLOW_BUNDLE_ID)
+// YES asks for the iCloud and App Group entitlements, which need a paid developer team.
 SUBSFLOW_SYNC = NO
 
 // The app learns its container only if it is signed with the entitlements, because CloudKit stops an app without them.
@@ -10,6 +12,10 @@ SUBSFLOW_SYNC_CONTAINER = $(SUBSFLOW_SYNC_CONTAINER_$(SUBSFLOW_SYNC)_$(CODE_SIGN
 SUBSFLOW_SYNC_CONTAINER_YES_YES = $(SUBSFLOW_ICLOUD_CONTAINER)
 SUBSFLOW_SYNC_ENTITLEMENTS_YES[sdk=macosx*] = Sync-macOS.entitlements
 SUBSFLOW_SYNC_ENTITLEMENTS_YES[sdk=iphone*] = Sync-iOS.entitlements
+SUBSFLOW_WIDGET_ENTITLEMENTS_YES = Widget.entitlements
+// Likewise for the App Group. Without it the widget says that it isn't set up.
+SUBSFLOW_SHARED_GROUP = $(SUBSFLOW_SHARED_GROUP_$(SUBSFLOW_SYNC)_$(CODE_SIGNING_ALLOWED))
+SUBSFLOW_SHARED_GROUP_YES_YES = $(SUBSFLOW_APP_GROUP)
 CODE_SIGN_ENTITLEMENTS = $(SUBSFLOW_SYNC_ENTITLEMENTS_$(SUBSFLOW_SYNC))
 
 #include? "Local.xcconfig"
