@@ -127,7 +127,7 @@ struct SubscriptionDraft {
     var usageDetails: (details: UsageBasedServiceDetails, amount: Money?)? {
         let details = UsageBasedServiceDetails(name: name, category: category)
         guard details.problems.isEmpty else { return nil }
-        if amount.isEmpty { return isAmountOptional ? (details, nil) : nil }
+        if amount.isEmpty { return suggested?.canLeaveOutAmount == true ? (details, nil) : nil }
         guard let price, price.amount > 0, isCurrencyKnown else { return nil }
         return (details, price)
     }
@@ -139,14 +139,10 @@ struct SubscriptionDraft {
 
     var currencyProblem: String? { currency.isEmpty || isCurrencyKnown ? nil : "Enter a code such as THB." }
 
-    /// What the Receipts gave stays as it is.
-    private var isCurrencyKnown: Bool {
-        !typesCurrency || currency == suggested?.price?.currency || Money.currency(typed: currency) != nil
-    }
+    private var isCurrencyKnown: Bool { suggested.map { $0.currency(typed: currency) != nil } ?? true }
 
-    /// Whether the Receipts were read. Otherwise everything is filled in by hand, and no detail is marked as missing.
-    private var wasRead: Bool { suggested.map { !$0.name.isEmpty } ?? false }
-    private var isAmountOptional: Bool { wasRead && (suggested?.price?.amount ?? 0) <= 0 }
+    /// If nothing was read, everything is filled in by hand, and no detail is marked as missing.
+    private var wasRead: Bool { suggested?.wasRead ?? false }
     var isRenewalMissing: Bool { needsNextRenewal && wasRead }
 
     /// Starts from the day the Receipts point to at the entered interval, or else from today.
@@ -169,12 +165,8 @@ struct SubscriptionDraft {
     }
 
     var nextRenewalProblem: String? {
-        // Only the date matters here, so the rest is made to be right.
-        let details = SubscriptionDetails(
-            name: "-", price: Money(1, currency), renewal: RenewalSchedule(every: .init(1, .month), next: nextRenewal),
-            category: category)
-        return details.problems(today: today, replacing: original).contains(.nextRenewal)
-            ? "This is more than a year ago." : nil
+        nextRenewal.canBeNextRenewal(today: today, replacing: original?.renewal.next)
+            ? nil : "This is more than a year ago."
     }
 
     var cancellationLinkProblem: String? { link == nil ? "Enter a web address such as example.com/cancel." : nil }
@@ -187,7 +179,7 @@ struct SubscriptionDraft {
         return Money.amount(typed: amount).map { Money($0, code) }
     }
 
-    private var code: String { typesCurrency ? Money.currency(typed: currency) ?? currency : currency }
+    private var code: String { suggested?.currency(typed: currency) ?? currency }
 
     private var knownPrice: Money? { original?.price ?? suggested?.price }
 

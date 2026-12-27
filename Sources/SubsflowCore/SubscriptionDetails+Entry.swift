@@ -21,9 +21,7 @@ extension SubscriptionDetails {
         if trimmedName.isEmpty { problems.insert(.name) }
         if !(price.amount > 0) { problems.insert(.price) }
         if !(1...999).contains(renewal.interval.count) { problems.insert(.interval) }
-        if renewal.next != original?.renewal.next, renewal.next < today.adding(months: -12, dayOfMonth: today.day) {
-            problems.insert(.nextRenewal)
-        }
+        if !renewal.next.canBeNextRenewal(today: today, replacing: original?.renewal.next) { problems.insert(.nextRenewal) }
         return problems
     }
 
@@ -37,6 +35,13 @@ extension SubscriptionDetails {
     }
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+extension CalendarDay {
+    /// Whether the owner may enter this day as the next renewal: not more than a year ago, unless it was that already.
+    public func canBeNextRenewal(today: CalendarDay, replacing original: CalendarDay? = nil) -> Bool {
+        self == original || self >= today.adding(months: -12, dayOfMonth: today.day)
+    }
 }
 
 extension Money {

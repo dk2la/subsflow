@@ -7,6 +7,8 @@ public struct FindingDetails: Hashable, Sendable {
     /// For a Trial, the regular price it converts to. For a Usage-based Service, the amount of the newest Receipt.
     public let price: Money?
     public let interval: RenewalInterval?
+    /// Whether a Receipt was read. Otherwise the owner fills in everything.
+    public let wasRead: Bool
     /// `trial` or `active`.
     public let state: SubscriptionState
     /// The day of the Charge that the newest Receipt is for. Nil if it is for none, such as a Trial or an announcement.
@@ -19,6 +21,7 @@ public struct FindingDetails: Hashable, Sendable {
         // Newest first, so a detail that the newest Receipt leaves out comes from the one before.
         let items = finding.receipts.map(\.item)
         name = finding.service
+        wasRead = true
         price = finding.kind == .usageBased ? finding.latest.item.price : items.lazy.compactMap(\.price).first
         interval = items.lazy.compactMap(\.renewal).first
         state = finding.latest.item.isTrial ? .trial : .active
@@ -29,10 +32,19 @@ public struct FindingDetails: Hashable, Sendable {
 
     /// For a Receipt that couldn't be read, which says nothing but its day.
     init(_ receipt: UnreadableReceipt, today: CalendarDay, timeZone: TimeZone) {
-        (name, price, interval, state) = ("", nil, nil, .active)
+        (name, price, interval, wasRead, state) = ("", nil, nil, false, .active)
         day = CalendarDay(receipt.date, in: timeZone)
         chargeDay = day
         self.today = today
+    }
+
+    /// Whether a Usage-based Service can be confirmed without an amount, because the Receipt was read and shows none.
+    public var canLeaveOutAmount: Bool { wasRead && (price?.amount ?? 0) <= 0 }
+
+    /// Reads a currency the owner typed. What the Receipts gave is right as it is, even if it is no currency in use. Nil if
+    /// it can't be accepted.
+    public func currency(typed text: String) -> String? {
+        text == price?.currency ? text : Money.currency(typed: text)
     }
 
     /// The same if the Charge was on another day.
