@@ -16,6 +16,8 @@ final class Library {
     let reminders: Reminders
     /// The Mailboxes, their Scans, and what waits for review.
     let scans: Scans
+    /// What reads Receipts on this device, and what goes to OpenRouter.
+    let openRouter: OpenRouterAccess
     /// Whether changes reach the owner's other devices.
     var syncStatus = SyncStatus.off(.notSetUp)
     private(set) var core: Subsflow
@@ -25,18 +27,22 @@ final class Library {
         self.reminders = reminders
         today = core.today
         scans = Scans(core: core)
+        openRouter = OpenRouterAccess(core: core)
         scans.changed = { [weak self] in await self?.reload() }
+        openRouter.changed = { [weak self] in await self?.reload() }
     }
 
     /// Goes on with another core on the same data.
     func use(_ core: Subsflow) async {
         self.core = core
         scans.use(core)
+        openRouter.use(core)
         await reload()
     }
 
     /// Asks the core again. Needed after any change that doesn't go through this class, and on a new day.
     func reload() async {
+        await openRouter.reload()
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
             try await scans.reload()

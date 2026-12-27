@@ -79,9 +79,12 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
 
 - `Library.scans` holds the connected Mailboxes, their Scans and what waits for review. `Screen` lists the screens that
   take the place of a Subscription; setting `Navigation`'s `screen` opens one.
+- `Library.openRouter` holds how this device reads Receipts, the OpenRouter settings, and the Receipts being sent one by
+  one. Its settings are the group `ReadingSettingsGroup`.
 - To try Mailboxes and the review list without an account or Apple Intelligence, also set `SUBSFLOW_FAKE_GMAIL=1`.
   Any address works with any app password except `wrong`, and one that starts with `broken` connects but can't be
-  Scanned. This is left out of release builds.
+  Scanned. OpenRouter is made up too: it takes any key except `wrong`, reads the Thai Receipt and fails on the Russian
+  one. This is left out of release builds.
 
 ## Build
 
