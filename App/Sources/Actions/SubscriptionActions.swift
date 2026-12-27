@@ -24,8 +24,9 @@ extension AppAction {
             release: { if $1 > 0.35 { $0.setPeeking(false) } }),
         AppAction(
             title: "Edit…", group: .subscription, icon: .pencil, hotkeys: [.key("e")],
-            isAvailable: { $0.targets.count == 1 || $0.targetService != nil }
+            isAvailable: { $0.targets.count == 1 || $0.targetService != nil || $0.isReviewing && $0.focusedEntry != nil }
         ) { workspace in
+            if workspace.isReviewing { return workspace.openFocusedEntry() }
             if let target = workspace.targets.first { workspace.edit(target) }
             if let service = workspace.targetService { workspace.edit(service) }
         },

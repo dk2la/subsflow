@@ -36,7 +36,8 @@ Receipts the on-device model can't read go to the review list, with a button to 
 The key is shared by all your devices. The reader, the model and the automatic setting are chosen on each device, because each one decides whether email may leave it, and some have no on-device model. Only providers that don't store data are used, which rules out some models.
 
 ### Reviewing what was found
-- New finds wait for you to confirm, edit or dismiss them. A dismissed one comes back only if the same service sends a new receipt.
+- New finds wait for you to confirm, edit or dismiss them. A dismissed one comes back only if the same service sends a new receipt. Older receipts found by a later scan don't bring it back.
+- Receipts that couldn't be read can be filled in by hand.
 - Receipts for subscriptions you already confirmed update them automatically. Price changes are flagged.
 - The same service in two mailboxes counts as two subscriptions, and you can merge them.
 - One-time payments are ignored.
@@ -45,7 +46,7 @@ The key is shared by all your devices. The reader, the model and the automatic s
 - States: Trial, Active, Cancelled (still usable) and Ended. You cancel with the provider; the app records it and warns you if another charge arrives.
 - Past charges are kept. A renewal with no receipt is marked "expected".
 - Reminders on the iPhone: 2 days before a trial ends and 7 days before a yearly renewal. Adjustable per subscription, and can be turned on for the Mac.
-- Currencies: taken from the receipt, or chosen by you (EUR or USD) when adding by hand. Nothing is converted.
+- Currencies: taken from the receipt, typed as a code when you correct or fill in a receipt, or chosen by you (EUR or USD) when adding by hand. Nothing is converted.
 
 ### Extras
 Widgets, cancellation links and CSV export. A Mac menu bar item comes last, if at all.

@@ -10,6 +10,9 @@ public struct UndoableChange: Hashable, Sendable {
         case confirmedCharge
         case changedReminder
         case confirmedFinding
+        case filledInReceipt
+        /// A Finding or an unreadable Receipt. Its `items` are empty, because nothing tracked changed.
+        case dismissed
     }
 
     public var kind: Kind

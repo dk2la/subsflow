@@ -81,8 +81,7 @@ extension Subsflow {
     /// waits with the new reason.
     @discardableResult
     public func readWithOpenRouter(_ id: GmailMessageID, in mailbox: String) async throws -> ScannedEmail.Outcome {
-        let recorded = try await storage.scannedEmails().first { $0.mailbox == mailbox && $0.emailID == id }
-        guard case .unreadable(let receipt) = recorded?.outcome else { throw SendingError.notUnreadable }
+        let receipt = try await waitingReceipt(id, in: mailbox)
         // Before the download, which would be for nothing.
         let reader = try await openRouterReader()
 
@@ -93,8 +92,18 @@ extension Subsflow {
         }
         guard let email = LikelyReceipt(header, text: text) else { throw SendingError.notAReceipt }
 
+        // The owner may have dismissed it or filled it in during the download, and again while it is read.
+        _ = try await waitingReceipt(id, in: mailbox)
         let read = ScannedEmail(try await reader.read(email.email), of: header, in: mailbox)
+        _ = try await waitingReceipt(id, in: mailbox)
         try await storage.save(read)
         return read.outcome
+    }
+
+    /// Throws unless it is in the review list, so a dismissed Receipt is never sent.
+    private func waitingReceipt(_ id: GmailMessageID, in mailbox: String) async throws -> UnreadableReceipt {
+        let waiting = try await unreadableReceipts().first { $0.mailbox == mailbox && $0.emailID == id }
+        guard let waiting else { throw SendingError.notUnreadable }
+        return waiting
     }
 }

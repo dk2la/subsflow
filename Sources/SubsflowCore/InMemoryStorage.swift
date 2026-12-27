@@ -13,6 +13,7 @@ public actor InMemoryStorage: Storage {
     private var connections: [ConnectedMailbox.ID: MailboxConnection] = [:]
     private var lastScans: [ConnectedMailbox.ID: Date] = [:]
     private var services: [UsageBasedService.ID: UsageBasedService] = [:]
+    private var dismissed: Set<DismissedReceipt> = []
 
     public init() {}
 
@@ -70,6 +71,12 @@ public actor InMemoryStorage: Storage {
     public func disconnectMailbox(_ address: ConnectedMailbox.ID) { connections[address] = nil }
 
     public func saveLastScan(of address: ConnectedMailbox.ID, _ time: Date) { lastScans[address] = time }
+
+    public func dismissedReceipts() -> [DismissedReceipt] { Array(dismissed) }
+
+    public func dismiss(_ receipts: [DismissedReceipt]) { dismissed.formUnion(receipts) }
+
+    public func restore(_ receipts: [DismissedReceipt]) { dismissed.subtract(receipts) }
 
     public func usageBasedServices() -> [UsageBasedService] { Array(services.values) }
 
