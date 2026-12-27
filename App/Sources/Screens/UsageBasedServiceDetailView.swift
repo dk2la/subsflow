@@ -36,6 +36,7 @@ struct UsageBasedServiceDetailView: View {
                     RowGroup(title: "Details") {
                         ValueRow(label: "Spent this month", value: library.spentThisMonth(on: [service]).spentText)
                         ValueRow(label: "Category", value: service.details.category.name)
+                        if let source = service.source { ValueRow(label: "Mailbox", value: source.mailbox) }
                     }
                     ChargeRows(charges: charges, confirm: confirm)
                 }

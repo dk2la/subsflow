@@ -14,6 +14,8 @@ final class Library {
     private(set) var problem: String?
     /// This device's reminders, which follow every change made here.
     let reminders: Reminders
+    /// The Mailboxes, their Scans, and what waits for review.
+    let scans: Scans
     /// Whether changes reach the owner's other devices.
     var syncStatus = SyncStatus.off(.notSetUp)
     private(set) var core: Subsflow
@@ -22,11 +24,14 @@ final class Library {
         self.core = core
         self.reminders = reminders
         today = core.today
+        scans = Scans(core: core)
+        scans.changed = { [weak self] in await self?.reload() }
     }
 
     /// Goes on with another core on the same data.
     func use(_ core: Subsflow) async {
         self.core = core
+        scans.use(core)
         await reload()
     }
 
@@ -34,6 +39,7 @@ final class Library {
     func reload() async {
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
+            try await scans.reload()
             let services = try await core.usageBasedServices()
             (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
             usageBasedServices = services

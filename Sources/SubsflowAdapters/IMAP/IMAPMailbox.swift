@@ -67,7 +67,11 @@ public actor IMAPMailbox: Mailbox {
         }
     }
 
-    public func close() {
+    public func checkAccess() async throws { try await connected { _ in } }
+
+    public func close() async { disconnect() }
+
+    private func disconnect() {
         connection?.close()
         connection = nil
         uids = [:]
@@ -82,7 +86,7 @@ public actor IMAPMailbox: Mailbox {
             connection = opened
             return try await step(opened)
         } catch {
-            close()
+            disconnect()
             throw error
         }
     }

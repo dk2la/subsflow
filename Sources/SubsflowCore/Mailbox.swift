@@ -18,6 +18,22 @@ public protocol Mailbox: Sendable {
     /// The readable text of one email, with markup removed, or nil if the email no longer exists.
     /// Called only for emails whose header could be that of a Receipt.
     func text(of id: GmailMessageID) async throws -> String?
+
+    /// Throws `MailboxError` if the Mailbox can't be used, such as with a wrong password.
+    func checkAccess() async throws
+
+    /// Ends the connection. It isn't used afterwards.
+    func close() async
+}
+
+extension Mailbox {
+    /// Asks for the headers of no time at all, which still needs access.
+    public func checkAccess() async throws {
+        _ = try await headers(in: DateInterval(start: Date(), duration: 0))
+    }
+
+    /// Does nothing, for connections that hold nothing open.
+    public func close() async {}
 }
 
 public enum MailboxError: Error, Equatable {

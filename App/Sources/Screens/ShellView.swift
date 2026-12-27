@@ -41,12 +41,14 @@ struct ShellView: View {
     private var twoColumns: some View {
         @Bindable var navigation = navigation
         return HStack(spacing: 0) {
-            SubscriptionListView(selection: $navigation.itemID)
+            SubscriptionListView(selection: $navigation.itemID, screen: $navigation.screen)
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
             if navigation.page == .settings {
                 SettingsView(back: nil)
+            } else if let screen = navigation.screen {
+                screen.view(back: nil)
             } else if hasSelection {
                 detail(back: nil).id(navigation.itemID)
             } else {
@@ -61,10 +63,12 @@ struct ShellView: View {
     private var oneColumn: some View {
         @Bindable var navigation = navigation
         return ZStack {
-            SubscriptionListView(selection: $navigation.itemID)
-                .accessibilityHidden(navigation.page == .settings || hasSelection)
+            SubscriptionListView(selection: $navigation.itemID, screen: $navigation.screen)
+                .accessibilityHidden(navigation.page == .settings || navigation.screen != nil || hasSelection)
             if navigation.page == .settings {
                 pushed(SettingsView(back: back))
+            } else if let screen = navigation.screen {
+                pushed(screen.view(back: back))
             } else if hasSelection {
                 // The id keeps an open dialog from carrying over to another item.
                 pushed(detail(back: back)).id(navigation.itemID)

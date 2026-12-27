@@ -10,6 +10,8 @@ public actor InMemoryStorage: Storage {
     private var emails: [Key: ScannedEmail] = [:]
     private var tracked: [Subscription.ID: Subscription] = [:]
     private var taken: [Charge.ID: Charge] = [:]
+    private var connections: [ConnectedMailbox.ID: MailboxConnection] = [:]
+    private var lastScans: [ConnectedMailbox.ID: Date] = [:]
     private var services: [UsageBasedService.ID: UsageBasedService] = [:]
 
     public init() {}
@@ -46,6 +48,18 @@ public actor InMemoryStorage: Storage {
         taken[id] = charge
         return true
     }
+
+    public func mailboxes() -> [ConnectedMailbox] {
+        connections.map { ConnectedMailbox(address: $0, connection: $1, lastScan: lastScans[$0]) }
+    }
+
+    public func connectMailbox(_ address: ConnectedMailbox.ID, through connection: MailboxConnection) {
+        connections[address] = connection
+    }
+
+    public func disconnectMailbox(_ address: ConnectedMailbox.ID) { connections[address] = nil }
+
+    public func saveLastScan(of address: ConnectedMailbox.ID, _ time: Date) { lastScans[address] = time }
 
     public func usageBasedServices() -> [UsageBasedService] { Array(services.values) }
 

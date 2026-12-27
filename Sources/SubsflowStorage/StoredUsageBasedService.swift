@@ -12,6 +12,9 @@ final class StoredUsageBasedService: SyncedRecord {
     var removed = false
     var name = ""
     var category = ""
+    /// Both empty if the owner entered it by hand.
+    var sourceMailbox = ""
+    var sourceFinding = ""
 
     init(id: UUID) { self.id = id }
 
@@ -20,12 +23,16 @@ final class StoredUsageBasedService: SyncedRecord {
     /// Nil if the record can't be understood, such as one saved by a newer version of the app.
     var service: UsageBasedService? {
         guard let category = SubsflowCore.Category(rawValue: category) else { return nil }
-        return UsageBasedService(id: id, details: UsageBasedServiceDetails(name: name, category: category))
+        return UsageBasedService(
+            id: id, details: UsageBasedServiceDetails(name: name, category: category),
+            source: ItemSource(storedMailbox: sourceMailbox, finding: sourceFinding))
     }
 
     func update(from service: UsageBasedService) {
         name = service.details.name
         category = service.details.category.rawValue
+        sourceMailbox = service.source?.mailbox ?? ""
+        sourceFinding = service.source?.findingID ?? ""
     }
 }
 

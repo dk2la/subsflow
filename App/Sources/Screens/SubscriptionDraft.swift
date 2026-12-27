@@ -15,6 +15,10 @@ struct SubscriptionDraft {
     private let today: CalendarDay
     /// Nil when adding.
     private let original: SubscriptionDetails?
+    /// What the Receipts say. Nil unless confirming a Finding.
+    private let suggested: FindingDetails?
+    /// True while the Receipts don't say when it renews and the owner hasn't chosen a day.
+    private(set) var needsNextRenewal = false
 
     /// An empty draft for a new Subscription.
     init(category: Category, today: CalendarDay) {
@@ -28,6 +32,7 @@ struct SubscriptionDraft {
         state = .active
         self.today = today
         original = nil
+        suggested = nil
     }
 
     init(editing subscription: Subscription, today: CalendarDay) {
@@ -42,20 +47,47 @@ struct SubscriptionDraft {
         state = subscription.state
         self.today = today
         original = details
+        suggested = nil
     }
 
-    var currencies: [String] { Money.currencies(keeping: original?.price.currency) }
+    /// What the Receipts say, with everything they leave out still to be filled in.
+    init(confirming suggested: FindingDetails, category: Category, today: CalendarDay) {
+        name = suggested.name
+        amount = suggested.price.map { Self.text($0.amount) } ?? ""
+        currency = suggested.price?.currency ?? Money.currencies(keeping: nil)[0]
+        intervalCount = suggested.interval.map { String($0.count) } ?? ""
+        intervalUnit = suggested.interval?.unit ?? .month
+        nextRenewal = suggested.renewal?.next ?? today
+        needsNextRenewal = suggested.renewal == nil
+        self.category = category
+        state = suggested.state
+        self.today = today
+        original = nil
+        self.suggested = suggested
+    }
+
+    var currencies: [String] { Money.currencies(keeping: knownPrice?.currency) }
 
     /// What to save, or nil while something is missing or wrong.
     var details: SubscriptionDetails? {
-        guard let price, let interval else { return nil }
+        guard let price, let interval, !needsNextRenewal else { return nil }
         // Starts from the original schedule, which knows more than its next date.
-        var renewal = original?.renewal ?? RenewalSchedule(every: interval, next: nextRenewal)
+        var renewal = original?.renewal ?? suggested?.renewal ?? RenewalSchedule(every: interval, next: nextRenewal)
         renewal.interval = interval
         renewal.next = nextRenewal
         let details = SubscriptionDetails(name: name, price: price, renewal: renewal, category: category)
         return details.problems(today: today, replacing: original).isEmpty ? details : nil
     }
+
+    /// Starts from the day the Receipts point to at the entered interval, or else from today.
+    mutating func chooseNextRenewal() {
+        nextRenewal = interval.flatMap { suggested?.renewal(every: $0) }?.next ?? today
+        needsNextRenewal = false
+    }
+
+    /// Whether the Receipts leave out the price or the interval, and it is still to be filled in.
+    var isPriceMissing: Bool { suggested != nil && suggested?.price == nil && amount.isEmpty }
+    var isIntervalMissing: Bool { suggested != nil && suggested?.interval == nil && intervalCount.isEmpty }
 
     /// Nothing to say while the field is still empty: Save is off anyway.
     var amountProblem: String? {
@@ -77,9 +109,11 @@ struct SubscriptionDraft {
 
     private var price: Money? {
         // An untouched amount stays exactly as it is, even one that couldn't be typed here.
-        if let original, amount == Self.text(original.price.amount) { return Money(original.price.amount, currency) }
+        if let knownPrice, amount == Self.text(knownPrice.amount) { return Money(knownPrice.amount, currency) }
         return Money.amount(typed: amount).map { Money($0, currency) }
     }
+
+    private var knownPrice: Money? { original?.price ?? suggested?.price }
 
     private var interval: RenewalInterval? {
         let text = intervalCount.trimmingCharacters(in: .whitespaces)
