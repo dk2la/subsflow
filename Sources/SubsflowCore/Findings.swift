@@ -9,7 +9,7 @@ public struct Receipt: Hashable, Sendable, Codable {
     public var item: ReceiptItem
 
     /// Opens the original email in Gmail.
-    public var link: URL { gmailLink(mailbox: mailbox, emailID: emailID) }
+    public var link: URL { emailID.link(in: mailbox) }
 }
 
 /// An email that looks like a Receipt but that the reader couldn't read, for the owner to review. The sender
@@ -23,7 +23,7 @@ public struct UnreadableReceipt: Hashable, Sendable, Codable {
     public var reason: String
 
     /// Opens the original email in Gmail.
-    public var link: URL { gmailLink(mailbox: mailbox, emailID: emailID) }
+    public var link: URL { emailID.link(in: mailbox) }
 }
 
 /// A Subscription or Usage-based Service that Receipts in one Mailbox point to.
@@ -39,11 +39,19 @@ public struct Finding: Hashable, Sendable, Identifiable {
     public var kind: ReceiptItem.Kind { latest.item.kind }
 }
 
-private func gmailLink(mailbox: String, emailID: GmailMessageID) -> URL {
-    var link = URLComponents(string: "https://mail.google.com/mail/")!
-    link.queryItems = [URLQueryItem(name: "authuser", value: mailbox)]
-    link.fragment = "all/\(emailID.hex)"
-    return link.url!
+extension GmailMessageID {
+    /// Opens the original email in Gmail.
+    public func link(in mailbox: String) -> URL {
+        var link = URLComponents(string: "https://mail.google.com/mail/")!
+        link.queryItems = [URLQueryItem(name: "authuser", value: mailbox)]
+        link.fragment = "all/\(hex)"
+        return link.url!
+    }
+}
+
+extension ReceiptItem {
+    /// Whether both are from one service, even if the name is written differently, such as "Streamly, Inc."
+    public func isSameService(as other: ReceiptItem) -> Bool { serviceKey(service) == serviceKey(other.service) }
 }
 
 extension Receipt {

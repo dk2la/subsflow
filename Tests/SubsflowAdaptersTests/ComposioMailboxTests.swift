@@ -67,9 +67,9 @@ import Testing
 
     // MARK: The right Mailbox
 
-    @Test(arguments: ["Owner.Name@Gmail.com", "ownername@googlemail.com", "ownername@gmail.com"])
+    @Test(arguments: ["Made.Up.Name.Longer.Than.Google.Allows@Gmail.com", "madeupnamelongerthangoogleallows@googlemail.com"])
     func theAddressMayBeWrittenDifferently(address: String) async throws {
-        let composio = FakeComposio { $0.addresses["ca_1"] = "ownername@gmail.com" }
+        let composio = FakeComposio { $0.addresses["ca_1"] = "madeupnamelongerthangoogleallows@gmail.com" }
         #expect(try await mailbox(composio, address: address).headers(in: range).isEmpty)
     }
 

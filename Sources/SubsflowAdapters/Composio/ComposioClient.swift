@@ -32,26 +32,13 @@ struct ComposioClient: Sendable {
     private static let pauses: [Duration] = [2, 4, 8, 16, 32, 32].map { .seconds($0) }
     private static let longestPause = Duration.seconds(120)
 
-    /// Nothing is cached or kept, because answers contain email.
-    private static let session: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.urlCache = nil
-        configuration.httpShouldSetCookies = false
-        return URLSession(configuration: configuration)
-    }()
-
     private let key: ComposioKey
     private let send: Send
     let pause: @Sendable (Duration) async throws -> Void
 
     init(key: ComposioKey) {
         self.init(
-            key: key,
-            send: { request in
-                let (data, response) = try await Self.session.data(for: request, delegate: NoRedirects())
-                guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-                return (data, response)
-            },
+            key: key, send: PrivateSession().send,
             pause: { try await Task.sleep(for: $0) })
     }
 
@@ -340,12 +327,4 @@ private enum Proxy {
         }
         var error: Details?
     }
-}
-
-/// Following a redirect would send the API key to wherever it points.
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
-    func urlSession(
-        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest
-    ) async -> URLRequest? { nil }
 }
