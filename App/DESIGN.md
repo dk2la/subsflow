@@ -33,7 +33,6 @@ their suffixes change with each release. One CSS pixel is one point.
   `success`, an expected one is muted and has a Confirm button.
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
-
 - **Sync notice.** Own choice: below the list, only while the app isn't syncing.
 
 Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources/Licenses`.
