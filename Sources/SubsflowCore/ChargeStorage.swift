@@ -8,4 +8,7 @@ public protocol ChargeStorage: Sendable {
 
     /// Changes a Charge in one step. False if there is none with this id.
     func updateCharge(_ id: Charge.ID, _ change: @Sendable (inout Charge) -> Void) async throws -> Bool
+
+    /// Deletes the Charges with these ids. Ids that aren't there are ignored.
+    func deleteCharges(_ ids: Set<Charge.ID>) async throws
 }
