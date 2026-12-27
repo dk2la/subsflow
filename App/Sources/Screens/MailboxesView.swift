@@ -31,6 +31,9 @@ struct MailboxesView: View {
                         .textStyle(.small, .medium)
                         .foregroundStyle(ThemeColor.warning)
                     NoteText(text: problem)
+                    if library.openRouter.settings.reader == .onDevice {
+                        NoteText(text: "You can also read them with OpenRouter. Choose it in Settings.")
+                    }
                 }
             }
             if let problem = library.problem { ProblemText(text: problem) }
