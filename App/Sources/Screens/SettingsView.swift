@@ -31,17 +31,3 @@ struct SettingsView: View {
         }
     }
 }
-
-/// The Settings item of the app's menu.
-struct SettingsCommand: Commands {
-    /// The window in front. Nil if there is none.
-    @FocusedValue(Navigation.self) private var navigation
-
-    var body: some Commands {
-        CommandGroup(replacing: .appSettings) {
-            Button("Settings…") { navigation?.page = .settings }
-                .keyboardShortcut(",")
-                .disabled(navigation == nil)
-        }
-    }
-}

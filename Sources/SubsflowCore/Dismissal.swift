@@ -15,11 +15,6 @@ public struct DismissedReceipt: Hashable, Sendable {
     }
 }
 
-/// What one dismissal hid, for `undo`.
-public struct Dismissal: Hashable, Sendable {
-    let receipts: [DismissedReceipt]
-}
-
 /// Where the core keeps which Receipts the owner dismissed.
 public protocol DismissalStorage: Sendable {
     func dismissedReceipts() async throws -> [DismissedReceipt]

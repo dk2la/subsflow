@@ -5,10 +5,10 @@ import SwiftUI
 struct MailboxesView: View {
     let back: (() -> Void)?
     @Environment(Library.self) private var library
+    @Environment(Workspace.self) private var workspace
     @State private var dialog: OpenDialog?
 
     private enum OpenDialog {
-        case connect
         case newPassword(ConnectedMailbox.ID)
         case scan(ConnectedMailbox.ID)
         case disconnect(ConnectedMailbox.ID)
@@ -18,7 +18,7 @@ struct MailboxesView: View {
 
     var body: some View {
         ScreenLayout(screen: .mailboxes, back: back) {
-            Button { dialog = .connect } label: {
+            Button { workspace.connectMailbox() } label: {
                 Icon(.plus)
                 Text("Connect")
             }
@@ -53,12 +53,6 @@ struct MailboxesView: View {
         }
         .themeDialog(isPresented: dialog != nil) {
             switch dialog {
-            case .connect:
-                // The first Scan needs a time range, so that is the next question.
-                ConnectMailboxDialog(
-                    address: nil, connect: { dialog = .scan(try await scans.connect($0, appPassword: $1)) },
-                    close: { dialog = nil })
-                    .id("connect")
             case .newPassword(let address):
                 ConnectMailboxDialog(
                     address: address,

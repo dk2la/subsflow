@@ -5,17 +5,22 @@ import SwiftUI
 struct ReviewView: View {
     let back: (() -> Void)?
     @Environment(Library.self) private var library
-    @State private var confirming: Finding?
-    @State private var fillingIn: UnreadableReceipt?
-    /// Why the last dismissal failed.
-    @State private var problem: String?
+    @Environment(Workspace.self) private var workspace
 
     private var scans: Scans { library.scans }
 
     var body: some View {
+        ScrollViewReader { scroll in
+            screen
+                .onChange(of: workspace.focusedEntry) { _, entry in if let entry { scroll.scrollTo(entry) } }
+        }
+        .onChange(of: workspace.reviewRows) { old, _ in workspace.reviewRowsChanged(from: old) }
+    }
+
+    private var screen: some View {
         ScreenLayout(screen: .review, back: back) {
         } content: {
-            if let problem = problem ?? library.problem { ProblemText(text: problem) }
+            if let problem = library.problem { ProblemText(text: problem) }
             if scans.reviewCount == 0 {
                 NoteText(
                     text: scans.mailboxes.isEmpty
@@ -28,7 +33,9 @@ struct ReviewView: View {
                         ReviewRow(
                             title: finding.service, summary: summary(finding), mailbox: finding.mailbox,
                             date: finding.latest.date, link: finding.latest.link,
-                            confirm: { confirming = finding }, dismiss: { dismiss { try await scans.dismiss(finding) } })
+                            isFocused: workspace.focusedEntry == finding.reviewID,
+                            confirm: { workspace.confirm(finding) }, dismiss: { workspace.dismiss(finding) })
+                            .id(finding.reviewID)
                     }
                 }
             }
@@ -40,47 +47,14 @@ struct ReviewView: View {
                             ReviewRow(
                                 title: receipt.subject.isEmpty ? "No subject" : receipt.subject,
                                 summary: "\(receipt.sender)\n\(receipt.reason)", mailbox: receipt.mailbox,
-                                date: receipt.date, link: receipt.link, confirmTitle: "Fill in…",
-                                confirm: { fillingIn = receipt },
-                                dismiss: { dismiss { try await scans.dismiss(receipt) } })
+                                date: receipt.date, link: receipt.link,
+                                isFocused: workspace.focusedEntry == receipt.reviewID, confirmTitle: "Fill in…",
+                                confirm: { workspace.fillIn(receipt) }, dismiss: { workspace.dismiss(receipt) })
                             SendToOpenRouter(receipt: receipt)
                         }
+                        .id(receipt.reviewID)
                     }
                 }
-            }
-        }
-        .themeDialog(isPresented: confirming != nil || fillingIn != nil) {
-            if let finding = confirming {
-                SubscriptionDialog(
-                    confirming: finding,
-                    draft: SubscriptionDraft(
-                        confirming: scans.details(of: finding), kind: finding.kind, today: library.today),
-                    save: { try await scans.confirm(finding.id, as: $0, state: $1) },
-                    saveUsage: { try await scans.confirm(finding.id, as: $0, amount: $1) },
-                    close: { confirming = nil })
-            } else if let receipt = fillingIn {
-                SubscriptionDialog(
-                    fillingIn: receipt,
-                    draft: SubscriptionDraft(
-                        confirming: scans.details(of: receipt), kind: .subscription, today: library.today),
-                    save: { try await scans.confirm(receipt, as: $0, state: $1) },
-                    saveUsage: { details, amount in
-                        // The dialog asks for the amount, because nothing was read.
-                        guard let amount else { return }
-                        try await scans.confirm(receipt, as: details, amount: amount)
-                    },
-                    close: { fillingIn = nil })
-            }
-        }
-    }
-
-    private func dismiss(_ work: @escaping () async throws -> Void) {
-        Task {
-            do {
-                try await work()
-                problem = nil
-            } catch {
-                problem = error.localizedDescription
             }
         }
     }
@@ -105,6 +79,8 @@ private struct ReviewRow: View {
     let mailbox: String
     let date: Date
     let link: URL
+    /// Whether the keyboard is on this row.
+    let isFocused: Bool
     var confirmTitle = "Confirm…"
     let confirm: () -> Void
     let dismiss: () -> Void
@@ -140,6 +116,11 @@ private struct ReviewRow: View {
         .padding(.horizontal, isCompact ? 12 : 16)
         .padding(.vertical, 8)
         .frame(minHeight: 52)
+        .overlay {
+            if isFocused {
+                RoundedRectangle(cornerRadius: Radius.medium).strokeBorder(ThemeColor.primary.opacity(0.7)).padding(3)
+            }
+        }
     }
 
     private var controls: some View {

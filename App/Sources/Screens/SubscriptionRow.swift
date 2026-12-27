@@ -6,12 +6,15 @@ struct SubscriptionRow: View {
     let subscription: Subscription
     let today: CalendarDay
     let isCurrent: Bool
+    var isFocused = false
+    var isSelected = false
     let open: () -> Void
 
     var body: some View {
         let details = subscription.details
-        SidebarCardRow(isCurrent: isCurrent, action: open) {
-            Icon(details.category.icon).foregroundStyle(ThemeColor.sidebarMutedForeground)
+        SidebarCardRow(isCurrent: isCurrent, isFocused: isFocused, action: open) {
+            Icon(isSelected ? .select : details.category.icon)
+                .foregroundStyle(isSelected ? ThemeColor.primary : .sidebarMutedForeground)
             Text(details.name)
                 .textStyle(.small, .medium)
                 .foregroundStyle(ThemeColor.sidebarForeground)
@@ -41,6 +44,7 @@ struct SubscriptionRow: View {
                 .foregroundStyle(ThemeColor.sidebarForeground)
                 .fixedSize()
         }
+        .accessibilityValue(isSelected ? "Selected" : "")
     }
 
     private var date: String? {

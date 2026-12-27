@@ -73,15 +73,17 @@ The font is Inter and the base corner radius is 8 px. Subscriptions take the pla
 |---|---|
 | `Cmd K` | Command menu, with every action |
 | `C` | Add a Subscription |
-| `J` / `K` or arrows | Move down / up |
+| `J` / `K` or arrows | Move down / up; with `Shift`, also select |
 | `Enter` | Open |
 | `Space` | Peek |
 | `Esc` | Back or close |
 | `X` | Select |
+| `Cmd A` | Select all |
 | `E` | Edit |
 | `S` | Change state |
 | `F` | Filter |
-| `/` | Search |
+| `Shift V` | Sort |
+| `/` or `Cmd F` | Search |
 | `G` then a letter | Go to a screen, such as `G` `I` for the review list |
 | `Cmd Z` | Undo |
 | `?` | Show all hotkeys |

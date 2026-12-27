@@ -22,7 +22,7 @@ extension Subsflow {
             isTrial: state == .trial)
         return try await fillIn(receipt, with: item) { finding, filled in
             try await track(finding, as: details, state: state, correcting: filled).id
-        }
+        } delete: { try await $0.deleteSubscription($1) }
     }
 
     /// The same for a Usage-based Service.
@@ -36,25 +36,40 @@ extension Subsflow {
         let item = ReceiptItem(service: details.name, kind: .usageBased, price: amount)
         return try await fillIn(receipt, with: item) { finding, filled in
             try await track(finding, as: details, correcting: filled, to: amount).id
-        }
+        } delete: { try await $0.deleteUsageBasedService($1) }
     }
 
+    /// - Parameters:
+    ///   - track: starts tracking the Finding, and returns the id of the item.
+    ///   - delete: takes that back.
     private func fillIn(
-        _ unreadable: UnreadableReceipt, with item: ReceiptItem, track: (Finding, Receipt) async throws -> UUID
+        _ unreadable: UnreadableReceipt, with item: ReceiptItem, track: (Finding, Receipt) async throws -> UUID,
+        delete: @escaping @Sendable (Subsflow, UUID) async throws -> Void
     ) async throws -> UUID {
         try await checkIsWaiting(unreadable)
         let receipt = Receipt(
             mailbox: unreadable.mailbox, emailID: unreadable.emailID, date: unreadable.date, item: item)
         let filledIn = ScannedEmail(
             mailbox: receipt.mailbox, emailID: receipt.emailID, outcome: .receipts([receipt]))
+        let before = ScannedEmail(
+            mailbox: receipt.mailbox, emailID: receipt.emailID, outcome: .unreadable(unreadable))
 
         if let (id, chargeID) = try await trackedItem(for: receipt) {
             let day = CalendarDay(receipt.date, in: timeZone())
+            let earlier = try await storage.charges().first { $0.id == chargeID }
             if let price = item.price, !item.isTrial, day <= today {
                 try await storage.save(
                     Charge(id: chargeID, itemID: id, day: day, amount: price, status: .confirmed))
             }
             try await storage.save(filledIn)
+            await record(UndoableChange(.filledInReceipt, [id])) { core in
+                if let earlier {
+                    try await core.storage.save(earlier)
+                } else {
+                    try await core.storage.deleteCharges([chargeID])
+                }
+                try await core.storage.save(before)
+            }
             return id
         }
         // First, so that if saving stops here, it waits as a Finding with what the owner filled in.
@@ -63,7 +78,13 @@ extension Subsflow {
             ?? Finding(id: receipt.findingID, receipts: [])
         // Missing if it is older than one the owner dismissed, and so older than all the others too.
         if !finding.receipts.contains(receipt) { finding.receipts.append(receipt) }
-        return try await track(finding, receipt)
+        let id = try await track(finding, receipt)
+        await record(UndoableChange(.filledInReceipt, [id])) { core in
+            // First, because the item may be gone already.
+            try await core.storage.save(before)
+            try await delete(core, id)
+        }
+        return id
     }
 
     /// The item already tracked for the service of a Receipt, and the id of the Receipt's Charge there.

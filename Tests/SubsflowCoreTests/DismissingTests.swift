@@ -21,7 +21,7 @@ import Testing
         try await core.scan(FakeMailbox(messages), .last(days: days))
     }
 
-    private func dismissStreamly(_ core: Subsflow) async throws -> Dismissal {
+    private func dismissStreamly(_ core: Subsflow) async throws {
         try await core.dismiss(try #require(try await core.findings().first { $0.service == "Streamly" }))
     }
 
@@ -32,7 +32,7 @@ import Testing
     @Test func aDismissedFindingDoesNotReturnWithRepeatedScans() async throws {
         let core = core()
         try await scan(core, message(1), message(2, daysAgo: 31))
-        _ = try await dismissStreamly(core)
+        try await dismissStreamly(core)
         #expect(try await core.findings().isEmpty)
 
         for days in [7, 60, 60] { try await scan(core, message(1), message(2, daysAgo: 31), days: days) }
@@ -44,7 +44,7 @@ import Testing
     @Test func aNewReceiptMakesANewFindingWithoutTheDismissedOnes() async throws {
         let core = core()
         try await scan(core, message(2, daysAgo: 31))
-        _ = try await dismissStreamly(core)
+        try await dismissStreamly(core)
 
         try await scan(core, message(1, daysAgo: 1), message(2, daysAgo: 31))
 
@@ -58,7 +58,7 @@ import Testing
     @Test func anOlderReceiptFoundLaterDoesNotBringItBack() async throws {
         let core = core()
         try await scan(core, message(1))
-        _ = try await dismissStreamly(core)
+        try await dismissStreamly(core)
         try await scan(core, message(1), message(2, daysAgo: 31))
         #expect(try await core.findings().isEmpty)
     }
@@ -78,7 +78,7 @@ import Testing
     @Test func dismissingOneItemOfAReceiptKeepsTheOther() async throws {
         let core = core()
         try await scan(core, message(3, "Receipt for two"))
-        _ = try await dismissStreamly(core)
+        try await dismissStreamly(core)
         #expect(try await core.findings().map(\.service) == ["Nimbus"])
     }
 
@@ -87,7 +87,7 @@ import Testing
         for address in ["a@example.com", "b@example.com"] {
             try await core.scan(FakeMailbox([message(1)], address: address), .last(days: 30))
         }
-        _ = try await dismissStreamly(core)
+        try await dismissStreamly(core)
         #expect(try await core.findings().map(\.mailbox) == ["b@example.com"])
     }
 
@@ -97,25 +97,25 @@ import Testing
         try await scan(core, unclear)
         let receipt = try #require(try await core.unreadableReceipts().first)
 
-        let dismissal = try await core.dismiss(receipt)
+        try await core.dismiss(receipt)
         try await scan(core, unclear)
         #expect(try await core.unreadableReceipts().isEmpty)
         await #expect(throws: FindingError.notFound) { try await core.dismiss(receipt) }
 
-        try await core.undo(dismissal)
+        #expect(try await core.undo() == UndoableChange(.dismissed, []))
         #expect(try await core.unreadableReceipts() == [receipt])
     }
 
     @Test func undoingBringsBackExactlyWhatWasDismissed() async throws {
         let core = core()
         try await scan(core, message(2, daysAgo: 31))
-        _ = try await dismissStreamly(core)
+        try await dismissStreamly(core)
         try await scan(core, message(1), message(3, "Receipt for two"))
         let before = try await core.findings()
 
-        let dismissal = try await dismissStreamly(core)
+        try await dismissStreamly(core)
         #expect(try await core.findings().map(\.service) == ["Nimbus"])
-        try await core.undo(dismissal)
+        #expect(try await core.undo() == UndoableChange(.dismissed, []))
 
         #expect(try await core.findings() == before)
         #expect(try await emails(core).sorted() == [1, 3, 3])

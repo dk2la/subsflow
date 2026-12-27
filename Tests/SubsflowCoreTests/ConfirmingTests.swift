@@ -250,4 +250,36 @@ import Testing
         let stored = try await JSONEncoder().encode(storage.scannedEmails())
         #expect(!String(decoding: stored, as: UTF8.self).contains("SECRET TEXT"))
     }
+
+    // MARK: Undo
+
+    @Test func undoingAConfirmationBringsTheFindingBack() async throws {
+        let core = try await scanned([(item(on: "2026-12-05"), 21), (item(on: "2026-11-05"), 51)])
+        let finding = try #require(try await core.findings().first)
+        let confirmed = try await core.confirm(finding.id, as: details(core.details(of: finding)))
+        let charges = try await history(core, confirmed.id)
+        #expect(charges.count == 2)
+
+        #expect(try await core.undo() == UndoableChange(.confirmedFinding, [confirmed.id]))
+        #expect(try await core.subscriptions().matching().isEmpty)
+        #expect(try await core.charges().of(confirmed.id).isEmpty)
+        #expect(try await core.findings() == [finding])
+
+        let again = try await core.confirm(finding.id, as: details(core.details(of: finding)))
+        #expect(again == confirmed)
+        #expect(try await history(core, again.id) == charges)
+    }
+
+    @Test func confirmingAUsageBasedServiceCanBeUndoneToo() async throws {
+        let core = try await scanned([(item(on: "2026-12-05", kind: .usageBased), 21)])
+        let finding = try #require(try await core.findings().first)
+        let service = try await core.confirm(
+            finding.id, as: UsageBasedServiceDetails(name: "Streamly", category: .work))
+        #expect(try await core.charges().of(service.id).count == 1)
+
+        #expect(try await core.undo() == UndoableChange(.confirmedFinding, [service.id]))
+        #expect(try await core.usageBasedServices().matching().isEmpty)
+        #expect(try await core.charges().of(service.id).isEmpty)
+        #expect(try await core.findings() == [finding])
+    }
 }

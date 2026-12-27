@@ -4,9 +4,7 @@ import Foundation
 extension Subsflow {
     /// Hides the Receipts of a Finding for good. Only those the owner saw: one that arrived since then stays, and a
     /// new one from the same service makes a new Finding.
-    /// - Returns: what to pass to `undo`.
-    @discardableResult
-    public func dismiss(_ finding: Finding) async throws -> Dismissal {
+    public func dismiss(_ finding: Finding) async throws {
         guard let waiting = try await findings().first(where: { $0.id == finding.id }) else {
             throw FindingError.notFound
         }
@@ -23,25 +21,20 @@ extension Subsflow {
                     mailbox: receipt.mailbox, emailID: receipt.emailID, findingID: isAlone ? nil : finding.id)
             })
         guard !receipts.isEmpty else { throw FindingError.notFound }
-        return try await dismiss(Array(receipts))
+        try await dismiss(Array(receipts))
     }
 
     /// Hides a Receipt that couldn't be read for good.
-    /// - Returns: what to pass to `undo`.
-    @discardableResult
-    public func dismiss(_ receipt: UnreadableReceipt) async throws -> Dismissal {
+    public func dismiss(_ receipt: UnreadableReceipt) async throws {
         try await checkIsWaiting(receipt)
-        return try await dismiss([
+        try await dismiss([
             DismissedReceipt(mailbox: receipt.mailbox, emailID: receipt.emailID, findingID: nil)
         ])
     }
 
-    /// Brings back what a dismissal hid.
-    public func undo(_ dismissal: Dismissal) async throws { try await storage.restore(dismissal.receipts) }
-
-    private func dismiss(_ receipts: [DismissedReceipt]) async throws -> Dismissal {
+    private func dismiss(_ receipts: [DismissedReceipt]) async throws {
         try await storage.dismiss(receipts)
-        return Dismissal(receipts: receipts)
+        await record(UndoableChange(.dismissed, [])) { try await $0.storage.restore(receipts) }
     }
 
     func checkIsWaiting(_ receipt: UnreadableReceipt) async throws {

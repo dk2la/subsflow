@@ -60,9 +60,14 @@ extension Subsflow {
         _ id: Finding.ID, as details: SubscriptionDetails, state: SubscriptionState = .active
     ) async throws -> Subscription {
         let finding = try await finding(id)
-        return try await track(finding, as: details, state: state, correcting: finding.latest)
+        let subscription = try await track(finding, as: details, state: state, correcting: finding.latest)
+        await record(UndoableChange(.confirmedFinding, [subscription.id])) {
+            try await $0.deleteSubscription(subscription.id)
+        }
+        return subscription
     }
 
+    /// Doesn't make it undoable, which is up to the caller.
     /// - Parameter corrected: the Receipt that the price in `details` is for.
     func track(
         _ finding: Finding, as details: SubscriptionDetails, state: SubscriptionState, correcting corrected: Receipt
@@ -89,9 +94,14 @@ extension Subsflow {
         _ id: Finding.ID, as details: UsageBasedServiceDetails, amount: Money? = nil
     ) async throws -> UsageBasedService {
         let finding = try await finding(id)
-        return try await track(finding, as: details, correcting: finding.latest, to: amount)
+        let service = try await track(finding, as: details, correcting: finding.latest, to: amount)
+        await record(UndoableChange(.confirmedFinding, [service.id])) {
+            try await $0.deleteUsageBasedService(service.id)
+        }
+        return service
     }
 
+    /// Doesn't make it undoable, which is up to the caller.
     func track(
         _ finding: Finding, as details: UsageBasedServiceDetails, correcting corrected: Receipt, to amount: Money?
     ) async throws -> UsageBasedService {

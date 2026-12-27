@@ -13,7 +13,15 @@ enum Screen: Hashable, CaseIterable {
         }
     }
 
-    private var icon: IconName {
+    /// The key that opens it after `G`.
+    var goToLetter: Character {
+        switch self {
+        case .review: "i"
+        case .mailboxes: "m"
+        }
+    }
+
+    var icon: IconName {
         switch self {
         case .review: .inbox
         case .mailboxes: .mail

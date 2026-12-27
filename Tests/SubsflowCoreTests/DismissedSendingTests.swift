@@ -17,7 +17,7 @@ import Testing
 
     @Test func aDismissedReceiptIsNotSent() async throws {
         let (owner, receipt) = try await owner()
-        let dismissal = try await owner.core.dismiss(receipt)
+        try await owner.core.dismiss(receipt)
 
         await #expect(throws: SendingError.notUnreadable) { try await owner.core.readWithOpenRouter(id, in: address) }
         try await owner.core.sendUnreadableToOpenRouter(automatically: true)
@@ -27,7 +27,7 @@ import Testing
         #expect(owner.gmail.openedIDs.isEmpty)
         #expect(try await owner.core.findings().isEmpty)
 
-        try await owner.core.undo(dismissal)
+        try await owner.core.undo()
         try await owner.core.readWithOpenRouter(id, in: address)
         #expect(try await owner.core.findings().count == 1)
     }

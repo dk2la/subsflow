@@ -17,6 +17,7 @@ extension Subsflow {
     /// Records when the owner wants to be reminded of a Subscription's next date, and of later ones of its kind.
     /// Turning reminders off applies to the whole Subscription.
     public func setReminder(of id: Subscription.ID, to timing: ReminderTiming) async throws {
-        try await update(id) { subscription, _ in subscription.setReminder(timing) }
+        let change = try await update(id) { subscription, _ in subscription.setReminder(timing) }
+        await record(.changedReminder, [change])
     }
 }

@@ -2,23 +2,13 @@ import SubsflowCore
 
 // Dismissing what waits for review, and filling in what couldn't be read.
 extension Scans {
-    /// Returns what `undo` needs to bring it back.
-    @discardableResult
-    func dismiss(_ finding: Finding) async throws -> Dismissal {
-        let dismissal = try await core.dismiss(finding)
+    func dismiss(_ finding: Finding) async throws {
+        try await core.dismiss(finding)
         await changed()
-        return dismissal
     }
 
-    @discardableResult
-    func dismiss(_ receipt: UnreadableReceipt) async throws -> Dismissal {
-        let dismissal = try await core.dismiss(receipt)
-        await changed()
-        return dismissal
-    }
-
-    func undo(_ dismissal: Dismissal) async throws {
-        try await core.undo(dismissal)
+    func dismiss(_ receipt: UnreadableReceipt) async throws {
+        try await core.dismiss(receipt)
         await changed()
     }
 

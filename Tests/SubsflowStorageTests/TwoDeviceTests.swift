@@ -275,14 +275,14 @@ import Testing
         }
     }
 
-    @Test func undoingADismissalMadeElsewhereCountsOnBoth() async throws {
-        let first = try phone.open(on: "2026-12-26")
-        try await first.scan(OneEmail(), .last(days: 30))
-        let dismissal = try await first.dismiss(try #require(try await first.findings().first))
+    @Test func undoingADismissalCountsOnBoth() async throws {
+        let core = try phone.open(on: "2026-12-26")
+        try await core.scan(OneEmail(), .last(days: 30))
+        try await core.dismiss(try #require(try await core.findings().first))
         try iCloud.sync(phone, mac)
         #expect(try await mac.open(on: "2026-12-26").findings().isEmpty)
 
-        try await mac.open(on: "2026-12-26").undo(dismissal)
+        try await core.undo()
         try iCloud.sync(phone, mac)
 
         for device in [phone, mac] {

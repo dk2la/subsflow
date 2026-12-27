@@ -190,6 +190,36 @@ import Testing
         #expect(try await history(core, id) == ["2026-11-25 8 EUR confirmed"])
     }
 
+    @Test func undoingAFilledInReceiptBringsItBackAsUnreadable() async throws {
+        let core = core()
+        try await scan(core, message(1), message(2, "Unclear receipt", daysAgo: 31))
+        let (receipt, findings) = (try await unreadable(core), try await core.findings())
+        let id = try await core.confirm(receipt, as: .sample("Streamly", price: Money(8, "EUR")))
+
+        #expect(try await core.undo() == UndoableChange(.filledInReceipt, [id]))
+
+        #expect(try await core.unreadableReceipts() == [receipt])
+        #expect(try await core.findings() == findings)
+        #expect(try await core.subscriptions().count(in: nil) == 0)
+        #expect(try await core.charges() == ChargeHistory())
+        #expect(await core.undoable == nil)
+    }
+
+    @Test func undoingAFilledInReceiptOfATrackedServiceTakesBackOnlyItsCharge() async throws {
+        let core = core()
+        try await scan(core, message(1), message(2, "Unclear receipt", daysAgo: 31))
+        let finding = try #require(try await core.findings().first)
+        let tracked = try await core.confirm(finding.id, as: .sample("Films", price: Money(9.99, "EUR")))
+        let receipt = try await unreadable(core)
+        try await core.confirm(receipt, as: .sample("Streamly", price: Money(8, "EUR")))
+
+        try await core.undo()
+
+        #expect(try await core.unreadableReceipts() == [receipt])
+        #expect(try await core.subscriptions().matching() == [tracked])
+        #expect(try await history(core, tracked.id) == ["2026-12-25 9.99 EUR confirmed"])
+    }
+
     // MARK: Currency and Category
 
     @Test(arguments: [
