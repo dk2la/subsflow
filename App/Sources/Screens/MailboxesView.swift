@@ -96,7 +96,14 @@ private struct MailboxRow: View {
         VStack(alignment: .leading, spacing: 4) {
             summary
             if let problem {
-                ProblemText(text: problem.text)
+                if problem.isAutomatic {
+                    Text("The last automatic Scan didn't finish. \(problem.text)")
+                        .textStyle(.extraSmall)
+                        .foregroundStyle(ThemeColor.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ProblemText(text: problem.text)
+                }
                 if problem.needsOwner {
                     HStack(spacing: 8) {
                         Button(mailbox.kind.renewal) { connect(mailbox.kind) }

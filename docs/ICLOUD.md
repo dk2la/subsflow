@@ -69,3 +69,19 @@ On the iPhone and on the Mac, with made-up Subscriptions:
    without the app being opened.
 
 A change from another device reaches the widgets once the app on this device has received it.
+
+## Check Scans in the background by hand
+
+On an iPhone, because the Simulator gives no time in the background. Background App Refresh must be on, and a Mailbox must
+have been Scanned once.
+
+1. Leave the app for more than a day without opening it. The Mailbox then shows a last Scan from that time. iOS may take
+   longer, and gives no time to an app that the owner closed in the app switcher.
+2. To not wait, run the app from Xcode, leave it once and come back. After an hour, pause it in the debugger and enter this
+   with the app's bundle id. Then continue.
+
+   ```
+   e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"<bundle id>.refresh"]
+   ```
+
+   With `_simulateExpirationForTaskWithIdentifier` during the Scan, it stops, and the next one carries on.
