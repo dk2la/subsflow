@@ -1,3 +1,5 @@
+import Foundation
+
 /// A password or key. It can't be printed by accident.
 public struct Secret: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let value: String
@@ -25,6 +27,15 @@ public enum SecretKey: Hashable, Sendable {
         case .composioKey: "composio-key"
         case .openRouterKey: "openrouter-key"
         }
+    }
+}
+
+/// The passwords and keys can't be read at the moment, such as while the device is locked. Thrown by `SecretStorage`.
+public struct SecretsLocked: Error, Equatable, LocalizedError {
+    public init() {}
+
+    public var errorDescription: String? {
+        "The Keychain is locked. Subsflow can use it again once this device has been unlocked."
     }
 }
 
