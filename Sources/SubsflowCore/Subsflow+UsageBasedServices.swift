@@ -16,15 +16,21 @@ extension Subsflow {
         return service
     }
 
-    /// Replaces the details of a tracked Usage-based Service.
-    public func edit(_ id: UsageBasedService.ID, _ details: UsageBasedServiceDetails) async throws {
+    /// Changes the details of a tracked Usage-based Service.
+    /// - Parameter original: the details the owner started from. What they left as it was isn't changed, even if it is
+    ///   something else by now.
+    public func edit(
+        _ id: UsageBasedService.ID, _ details: UsageBasedServiceDetails, from original: UsageBasedServiceDetails? = nil
+    ) async throws {
         let details = try details.checked()
-        let before = Mutex<UsageBasedServiceDetails?>(nil)
+        let change = Mutex<(before: UsageBasedServiceDetails, after: UsageBasedServiceDetails)?>(nil)
         let found = try await storage.updateUsageBasedService(id) { service in
-            before.withLock { $0 = service.details }
-            service.details = details
+            let before = service.details
+            if details.name != original?.name { service.details.name = details.name }
+            if details.category != original?.category { service.details.category = details.category }
+            change.withLock { [after = service.details] in $0 = (before, after) }
         }
-        guard found, let before = before.withLock({ $0 }) else { throw UsageBasedServiceError.notFound }
+        guard found, let (before, details) = change.withLock({ $0 }) else { throw UsageBasedServiceError.notFound }
         guard before != details else { return }
         await record(UndoableChange(.edited, [id])) { core in
             // What was changed since, such as on another device, stays.

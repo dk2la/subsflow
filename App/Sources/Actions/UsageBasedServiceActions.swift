@@ -24,7 +24,7 @@ extension Workspace {
     func edit(_ service: UsageBasedService) {
         present { [self] in
             UsageBasedServiceDialog(
-                editing: service, save: { try await self.library.edit(service.id, $0) }, close: self.dismiss)
+                editing: service, save: { try await self.library.edit(service.id, $0, from: service.details) }, close: self.dismiss)
         }
     }
 

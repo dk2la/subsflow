@@ -91,8 +91,8 @@ extension Workspace {
                 confirming: finding,
                 draft: SubscriptionDraft(
                     confirming: scans.details(of: finding), kind: finding.kind, today: library.today),
-                save: { try await scans.confirm(finding.id, as: $0, state: $1) },
-                saveUsage: { try await scans.confirm(finding.id, as: $0, amount: $1) }, close: self.dismiss)
+                save: { try await scans.confirm(finding, as: $0, state: $1, chargedOn: $2) },
+                saveUsage: { try await scans.confirm(finding, as: $0, amount: $1, chargedOn: $2) }, close: self.dismiss)
         }
     }
 
@@ -103,11 +103,11 @@ extension Workspace {
                 fillingIn: receipt,
                 draft: SubscriptionDraft(
                     confirming: scans.details(of: receipt), kind: .subscription, today: library.today),
-                save: { try await scans.confirm(receipt, as: $0, state: $1) },
-                saveUsage: { details, amount in
+                save: { try await scans.confirm(receipt, as: $0, state: $1, chargedOn: $2) },
+                saveUsage: { details, amount, day in
                     // The dialog asks for the amount, because nothing was read.
                     guard let amount else { return }
-                    try await scans.confirm(receipt, as: details, amount: amount)
+                    try await scans.confirm(receipt, as: details, amount: amount, chargedOn: day)
                 }, close: self.dismiss)
         }
     }

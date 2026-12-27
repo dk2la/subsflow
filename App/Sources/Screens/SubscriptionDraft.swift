@@ -25,7 +25,18 @@ struct SubscriptionDraft {
     /// Nil when adding.
     private let original: SubscriptionDetails?
     /// What the Receipts say. Nil unless confirming a Finding.
-    private let suggested: FindingDetails?
+    private var suggested: FindingDetails?
+    /// The day of the newest Receipt's Charge. Nil if there is none to confirm. The suggested next renewal follows it, until
+    /// the owner chooses another one.
+    var chargeDay: CalendarDay? {
+        didSet {
+            guard let chargeDay, chargeDay != oldValue, let old = suggested else { return }
+            let new = old.charged(on: chargeDay)
+            suggested = new
+            let isUntouched = interval.flatMap { old.renewal(every: $0) }?.next == nextRenewal
+            if isUntouched, let next = interval.flatMap({ new.renewal(every: $0) })?.next { nextRenewal = next }
+        }
+    }
     /// True while the Receipts don't say when it renews and the owner hasn't chosen a day.
     private(set) var needsNextRenewal = false
 
@@ -80,6 +91,16 @@ struct SubscriptionDraft {
         self.today = today
         original = nil
         self.suggested = suggested
+        chargeDay = suggested.chargeDay
+    }
+
+    /// Whether there is a Charge to confirm. A Trial has none yet.
+    var hasCharge: Bool { chargeDay != nil && (kind == .usageBased || state != .trial) }
+
+    var correctedChargeDay: CalendarDay? { hasCharge ? chargeDay : nil }
+
+    var chargeDayProblem: String? {
+        correctedChargeDay.map { $0 > today } == true ? "This day is still to come." : nil
     }
 
     var currencies: [String] { Money.currencies(keeping: knownPrice?.currency) }
@@ -111,7 +132,7 @@ struct SubscriptionDraft {
         return (details, price)
     }
 
-    var canSave: Bool { kind == .usageBased ? usageDetails != nil : details != nil }
+    var canSave: Bool { chargeDayProblem == nil && (kind == .usageBased ? usageDetails != nil : details != nil) }
 
     /// Whether the currency is typed, because the Receipts can have any, instead of chosen.
     var typesCurrency: Bool { suggested != nil }

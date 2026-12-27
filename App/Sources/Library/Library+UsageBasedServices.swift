@@ -7,8 +7,11 @@ extension Library {
         return id
     }
 
-    func edit(_ id: UsageBasedService.ID, _ details: UsageBasedServiceDetails) async throws {
-        try await core.edit(id, details)
+    /// - Parameter original: the details the owner started from.
+    func edit(
+        _ id: UsageBasedService.ID, _ details: UsageBasedServiceDetails, from original: UsageBasedServiceDetails
+    ) async throws {
+        try await core.edit(id, details, from: original)
         await reload()
     }
 

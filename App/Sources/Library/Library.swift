@@ -87,8 +87,11 @@ final class Library {
         return id
     }
 
-    func edit(_ id: Subscription.ID, _ details: SubscriptionDetails) async throws {
-        try await core.edit(id, details)
+    /// - Parameter original: the details the owner started from.
+    func edit(
+        _ id: Subscription.ID, _ details: SubscriptionDetails, from original: SubscriptionDetails
+    ) async throws {
+        try await core.edit(id, details, from: original)
         await reload()
     }
 

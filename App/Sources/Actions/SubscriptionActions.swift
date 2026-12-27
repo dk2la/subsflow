@@ -69,7 +69,7 @@ extension Workspace {
         present { [self] in
             SubscriptionDialog(
                 editing: subscription, today: library.today,
-                save: { try await self.library.edit(subscription.id, $0) }, close: self.dismiss)
+                save: { try await self.library.edit(subscription.id, $0, from: subscription.details) }, close: self.dismiss)
         }
     }
 
