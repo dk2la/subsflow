@@ -30,6 +30,7 @@ final class StoredSubscription: SyncedRecord, StoresSources {
     var sourceMailbox = ""
     var sourceFinding = ""
     var sourceCorrection = Data()
+    var sourceDismissedUntil: Date?
     var otherSources = Data()
     /// The last day the owner decided each of these, such as `2027-01-31`.
     var priceDecided = ""

@@ -16,6 +16,7 @@ final class StoredUsageBasedService: SyncedRecord, StoresSources {
     var sourceMailbox = ""
     var sourceFinding = ""
     var sourceCorrection = Data()
+    var sourceDismissedUntil: Date?
     var otherSources = Data()
 
     init(id: UUID) { self.id = id }

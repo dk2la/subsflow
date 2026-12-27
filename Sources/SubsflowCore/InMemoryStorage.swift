@@ -2,12 +2,7 @@ import Foundation
 
 /// Storage that lasts as long as the process, for the Mac tool, tests and previews.
 public actor InMemoryStorage: Storage {
-    private struct Key: Hashable {
-        var mailbox: String
-        var emailID: GmailMessageID
-    }
-
-    private var emails: [Key: ScannedEmail] = [:]
+    private var emails: [EmailReference: ScannedEmail] = [:]
     private var tracked: [Subscription.ID: Subscription] = [:]
     private var taken: [Charge.ID: Charge] = [:]
     private var connections: [ConnectedMailbox.ID: MailboxConnection] = [:]
@@ -20,9 +15,7 @@ public actor InMemoryStorage: Storage {
 
     public func scannedEmails() -> [ScannedEmail] { Array(emails.values) }
 
-    public func save(_ email: ScannedEmail) {
-        emails[Key(mailbox: email.mailbox, emailID: email.emailID)] = email
-    }
+    public func save(_ emails: [ScannedEmail]) { for email in emails { self.emails[email.email] = email } }
 
     public func subscriptions() -> [Subscription] { Array(tracked.values) }
 

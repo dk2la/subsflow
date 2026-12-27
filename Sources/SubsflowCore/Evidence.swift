@@ -57,7 +57,7 @@ struct Evidence {
                 .charge
             }
         day = CalendarDay(receipt.occurred, in: .gmt)
-        localDay = CalendarDay(receipt.occurred, in: timeZone)
+        localDay = receipt.isAnnouncement ? CalendarDay(receipt.occurred, in: timeZone) : receipt.day(in: timeZone)
     }
 
     /// Oldest first, up to today.

@@ -362,7 +362,7 @@ private struct FullStorage: Storage {
     func disconnectMailbox(_ address: String) throws { throw Full() }
     func saveLastScan(of address: String, _ time: Date) throws { throw Full() }
     func scannedEmails() async -> [ScannedEmail] { await inner.scannedEmails() }
-    func save(_ email: ScannedEmail) throws { throw Full() }
+    func save(_ emails: [ScannedEmail]) throws { throw Full() }
     func subscriptions() async -> [Subscription] { await inner.subscriptions() }
     func save(_ subscription: Subscription) throws { throw Full() }
     func updateSubscription(

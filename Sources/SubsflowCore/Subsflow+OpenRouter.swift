@@ -102,7 +102,7 @@ extension Subsflow {
 
     /// Throws unless it is in the review list, so a dismissed Receipt is never sent.
     private func waitingReceipt(_ id: GmailMessageID, in mailbox: String) async throws -> UnreadableReceipt {
-        let waiting = try await unreadableReceipts().first { $0.mailbox == mailbox && $0.emailID == id }
+        let waiting = try await unreadableReceipts().first { $0.email == EmailReference(mailbox, id) }
         guard let waiting else { throw SendingError.notUnreadable }
         return waiting
     }

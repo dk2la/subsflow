@@ -10,10 +10,15 @@ public struct ItemSource: Hashable, Sendable, Codable {
     /// What the owner corrected when confirming it. The Receipts themselves stay as they were read, because the reader
     /// may make the same mistake again.
     public var correction: Correction?
+    /// Set if the owner had dismissed Receipts of it before confirming it: the newest one's date. Those and older ones
+    /// were never part of the item.
+    public var dismissedUntil: Date?
 
     public struct Correction: Hashable, Sendable, Codable {
-        /// The email of the Receipt that `price` is for.
+        /// The email of the Receipt that `price` and `day` are for.
         public var emailID: GmailMessageID
+        /// The day of the Charge it is for. Nil if it was read correctly.
+        public var day: CalendarDay?
         /// Nil if it was read correctly.
         public var price: Money?
         /// Set if every Receipt until then was for a Trial, whatever was read.
@@ -22,13 +27,22 @@ public struct ItemSource: Hashable, Sendable, Codable {
 
     public init(mailbox: String, findingID: Finding.ID) {
         self.mailbox = mailbox
-        self.findingID = findingID
+        self.findingID = Finding.canonical(findingID)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            mailbox: try values.decode(String.self, forKey: .mailbox),
+            findingID: try values.decode(String.self, forKey: .findingID))
+        correction = try values.decodeIfPresent(Correction.self, forKey: .correction)
+        dismissedUntil = try values.decodeIfPresent(Date.self, forKey: .dismissedUntil)
     }
 }
 
 /// A Receipt for a tracked item, as the owner corrected it.
 struct CorrectedReceipt {
-    /// As it was read.
+    /// As it was read, except for the day.
     let receipt: Receipt
     let price: Money?
     let isPriceCorrected: Bool
@@ -41,13 +55,13 @@ extension [ItemSource] {
         flatMap { source -> [CorrectedReceipt] in
             let receipts = all[source.findingID] ?? []
             let correction = source.correction
-            let corrected = correction?.price == nil
-                ? nil : receipts.firstIndex { $0.emailID == correction?.emailID }
+            let corrected = receipts.firstIndex { $0.emailID == correction?.emailID }
             return receipts.enumerated().map { index, receipt in
-                CorrectedReceipt(
-                    receipt: receipt, price: index == corrected ? correction?.price : receipt.item.price,
-                    isPriceCorrected: index == corrected,
-                    isTrial: receipt.item.isTrial || receipt.date <= correction?.trialUntil ?? .distantPast)
+                let correction = index == corrected ? correction : nil
+                return CorrectedReceipt(
+                    receipt: correction?.day.map(receipt.charged(on:)) ?? receipt,
+                    price: correction?.price ?? receipt.item.price, isPriceCorrected: correction?.price != nil,
+                    isTrial: receipt.item.isTrial || receipt.date <= source.correction?.trialUntil ?? .distantPast)
             }
         }
     }
@@ -57,15 +71,16 @@ extension Finding {
     var source: ItemSource { ItemSource(mailbox: mailbox, findingID: id) }
 
     /// - Parameters:
-    ///   - corrected: the Receipt that `price` is for, if there is one. The others keep what was read.
+    ///   - corrected: the Receipt that `price` and `day` are for. The others keep what was read.
+    ///   - day: the day of its Charge. Nil if it is right.
     ///   - isTrial: whether the owner said that it is still a Trial.
-    func source(correcting corrected: Receipt, to price: Money?, isTrial: Bool = false) -> ItemSource {
+    func source(correcting corrected: Receipt, to price: Money?, on day: CalendarDay?, isTrial: Bool = false) -> ItemSource {
         var source = source
         let price = price == corrected.item.price ? nil : price
         let trialUntil = isTrial && receipts.contains { !$0.item.isTrial } ? latest.date : nil
-        if price != nil || trialUntil != nil {
+        if price != nil || day != nil || trialUntil != nil {
             source.correction = ItemSource.Correction(
-                emailID: corrected.emailID, price: price, trialUntil: trialUntil)
+                emailID: corrected.emailID, day: day, price: price, trialUntil: trialUntil)
         }
         return source
     }

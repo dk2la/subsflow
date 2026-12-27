@@ -40,13 +40,15 @@ import Testing
                     "renewalReminderDays", "cancellationLink", "sourceMailbox", "sourceFinding",
                     "sourceCorrection", "otherSources", "priceDecided", "renewalDecided", "stateDecided",
                     "mergedIDs", "mergedOn", "mergedCountsBoth", "mergedKept", "ownerChanges",
+                    "sourceDismissedUntil",
                 ]),
                 "StoredUsageBasedService": sync.union([
                     "id", "name", "category", "sourceMailbox", "sourceFinding", "sourceCorrection", "otherSources",
+                    "sourceDismissedUntil",
                 ]),
                 "StoredSeenNotice": sync.union(["id"]),
                 "StoredCharge": sync.union(["id", "itemID", "day", "amount", "currency", "status"]),
-                "StoredScannedEmail": sync.union(["mailbox", "emailID", "outcome"]),
+                "StoredScannedEmail": sync.union(["mailbox", "emailID", "outcome", "confirmed"]),
                 "StoredMailbox": sync.union(["address", "connection", "composioAccount"]),
                 "StoredLastScan": sync.union(["address", "time"]),
                 "StoredDismissedReceipt": sync.union(["mailbox", "emailID", "finding"]),
@@ -79,7 +81,7 @@ import Testing
             let added = [
                 "writer", "removed", "sourceMailbox", "sourceFinding", "sourceCorrection", "otherSources",
                 "priceDecided", "renewalDecided", "stateDecided", "mergedIDs", "mergedOn", "mergedCountsBoth", "mergedKept",
-                "ownerChanges",
+                "ownerChanges", "sourceDismissedUntil", "confirmed",
             ]
             entity.properties.removeAll { added.contains($0.name) }
         }

@@ -12,30 +12,35 @@ extension Subsflow {
     ///
     /// If that service is already tracked from this Mailbox, it stays as the owner has it, and the Receipt counts like any
     /// other one for it.
+    /// - Parameter day: the day of its Charge, if that isn't the day of the email.
     /// - Returns: the id of the tracked item.
     @discardableResult
     public func confirm(
-        _ receipt: UnreadableReceipt, as details: SubscriptionDetails, state: SubscriptionState = .active
+        _ receipt: UnreadableReceipt, as details: SubscriptionDetails, state: SubscriptionState = .active,
+        chargedOn day: CalendarDay? = nil
     ) async throws -> UUID {
         let details = try details.checked(today: today)
         let item = ReceiptItem(
             service: details.name, kind: .subscription, price: details.price, renewal: details.renewal.interval,
             isTrial: state == .trial)
-        return try await fillIn(receipt, with: item) { finding, filled in
+        return try await fillIn(receipt, with: item, chargedOn: state == .trial ? nil : day) { finding, filled in
             try await track(finding, as: details, state: state, correcting: filled).id
         } delete: { try await $0.deleteSubscription($1) }
     }
 
     /// The same for a Usage-based Service.
-    /// - Parameter amount: what the Receipt is for.
+    /// - Parameters:
+    ///   - amount: what the Receipt is for.
+    ///   - day: the day of its Charge, if that isn't the day of the email.
     @discardableResult
     public func confirm(
-        _ receipt: UnreadableReceipt, as details: UsageBasedServiceDetails, amount: Money
+        _ receipt: UnreadableReceipt, as details: UsageBasedServiceDetails, amount: Money,
+        chargedOn day: CalendarDay? = nil
     ) async throws -> UUID {
         let details = try details.checked()
         guard amount.amount > 0 else { throw ChargeError.invalid([.amount]) }
         let item = ReceiptItem(service: details.name, kind: .usageBased, price: amount)
-        return try await fillIn(receipt, with: item) { finding, filled in
+        return try await fillIn(receipt, with: item, chargedOn: day) { finding, filled in
             try await track(finding, as: details, correcting: filled, to: amount).id
         } delete: { try await $0.deleteUsageBasedService($1) }
     }
@@ -44,17 +49,18 @@ extension Subsflow {
     ///   - track: starts tracking the Finding, and returns the id of the item.
     ///   - delete: takes that back.
     private func fillIn(
-        _ unreadable: UnreadableReceipt, with item: ReceiptItem, track: (Finding, Receipt) async throws -> UUID,
+        _ unreadable: UnreadableReceipt, with item: ReceiptItem, chargedOn day: CalendarDay?,
+        track: (Finding, Receipt) async throws -> UUID,
         delete: @escaping @Sendable (Subsflow, UUID) async throws -> Void
     ) async throws -> UUID {
         try await checkIsWaiting(unreadable)
-        let receipt = Receipt(
+        if let day, day > today { throw ChargeError.invalid([.day]) }
+        var receipt = Receipt(
             mailbox: unreadable.mailbox, emailID: unreadable.emailID, date: unreadable.date, item: item, filledIn: true,
             received: unreadable.date)
-        let filledIn = ScannedEmail(
-            mailbox: receipt.mailbox, emailID: receipt.emailID, outcome: .receipts([receipt]))
-        let before = ScannedEmail(
-            mailbox: receipt.mailbox, emailID: receipt.emailID, outcome: .unreadable(unreadable))
+        if let day, day != receipt.day(in: timeZone()) { receipt = receipt.charged(on: day) }
+        let filledIn = ScannedEmail(receipt.email, outcome: .receipts([receipt]))
+        let before = ScannedEmail(receipt.email, outcome: .unreadable(unreadable))
 
         let tracked = try await trackedItem(for: receipt)
         // First, so that if saving stops here, it waits as a Finding with what the owner filled in.

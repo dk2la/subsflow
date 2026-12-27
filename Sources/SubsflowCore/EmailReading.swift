@@ -90,6 +90,6 @@ extension ScannedEmail {
                         mailbox: mailbox, emailID: header.id, date: header.date, sender: header.sender,
                         subject: header.subject, reason: reason))
             }
-        self.init(mailbox: mailbox, emailID: header.id, outcome: outcome)
+        self.init(EmailReference(mailbox, header.id), outcome: outcome)
     }
 }

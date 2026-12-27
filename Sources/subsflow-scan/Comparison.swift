@@ -47,7 +47,7 @@ struct Comparison {
         var unread: [String] = []
         var same: [String] = []
         for row in rows {
-            var lines = ["  " + Self.heading(row.email), "    " + row.email.id.link(in: mailbox).absoluteString]
+            var lines = ["  " + Self.heading(row.email), "    " + EmailReference(mailbox, row.email.id).link.absoluteString]
             for (name, result) in zip(names, row.results) { lines += block(name, result) }
             switch row.differences {
             case nil: unread += lines

@@ -12,14 +12,27 @@ public struct Receipt: Hashable, Sendable, Codable {
     /// When the email arrived. Nil in one read before this was kept.
     var received: Date?
 
+    public var email: EmailReference { EmailReference(mailbox, emailID) }
+
     /// Opens the original email in Gmail.
-    public var link: URL { emailID.link(in: mailbox) }
+    public var link: URL { email.link }
 
     /// Whether the email only says that something will be charged. It came at least a whole day before noon UTC of the
     /// day it names, so that day hadn't begun yet, not even far east of UTC.
     var isAnnouncement: Bool {
         guard let received else { return false }
         return CalendarDay(date, in: .gmt).date.timeIntervalSince(received) >= 86_400
+    }
+
+    /// The day it is for. One that the email names is the same wherever the owner is.
+    func day(in timeZone: TimeZone) -> CalendarDay { CalendarDay(date, in: item.date == nil ? timeZone : .gmt) }
+
+    /// The same Receipt for a Charge on another day, which the owner says it is for. So it doesn't only announce one.
+    func charged(on day: CalendarDay) -> Receipt {
+        var receipt = self
+        (receipt.date, receipt.item.date) = (day.date, day.date)
+        receipt.received = received.map { max($0, day.date) }
+        return receipt
     }
 
     /// When it says what it says: a Charge on its day, and an announcement as soon as it arrives.
@@ -36,8 +49,10 @@ public struct UnreadableReceipt: Hashable, Sendable, Codable {
     public var subject: String
     public var reason: String
 
+    public var email: EmailReference { EmailReference(mailbox, emailID) }
+
     /// Opens the original email in Gmail.
-    public var link: URL { emailID.link(in: mailbox) }
+    public var link: URL { email.link }
 }
 
 /// A Subscription or Usage-based Service that Receipts in one Mailbox point to.
@@ -53,16 +68,6 @@ public struct Finding: Hashable, Sendable, Identifiable {
     public var kind: ReceiptItem.Kind { latest.item.kind }
 }
 
-extension GmailMessageID {
-    /// Opens the original email in Gmail.
-    public func link(in mailbox: String) -> URL {
-        var link = URLComponents(string: "https://mail.google.com/mail/")!
-        link.queryItems = [URLQueryItem(name: "authuser", value: mailbox)]
-        link.fragment = "all/\(hex)"
-        return link.url!
-    }
-}
-
 extension ReceiptItem {
     /// Whether both are from one service, even if the name is written differently, such as "Streamly, Inc."
     public func isSameService(as other: ReceiptItem) -> Bool { serviceKey(service) == serviceKey(other.service) }
@@ -70,7 +75,7 @@ extension ReceiptItem {
 
 extension Receipt {
     /// Receipts with the same id belong to one Finding.
-    var findingID: String { "\(serviceKey(item.service))|\(item.kind.rawValue)|\(mailbox)" }
+    var findingID: String { "\(serviceKey(item.service))|\(item.kind.rawValue)|\(GmailAddress.canonical(mailbox))" }
 }
 
 /// The name without the details that vary between Receipts: case, accents, punctuation, a web ending and the

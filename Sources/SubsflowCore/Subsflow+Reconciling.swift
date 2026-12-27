@@ -28,10 +28,7 @@ extension Subsflow {
 
     /// The Receipts read so far, without dismissed ones, by the id of the Finding they belong to, newest first.
     func receiptsByFinding() async throws -> [Finding.ID: [Receipt]] {
-        let receipts = try await undismissedEmails().flatMap { email -> [Receipt] in
-            guard case .receipts(let receipts) = email.outcome else { return [] }
-            return receipts
-        }
+        let receipts = try await undismissedEmails().flatMap(\.receipts)
         return Dictionary(grouping: receipts, by: \.findingID)
             .mapValues { $0.sorted { ($0.date, $0.emailID.value) > ($1.date, $1.emailID.value) } }
     }
@@ -81,8 +78,9 @@ extension Subsflow {
             let receipt = corrected.receipt
             let line = lines[receipt.emailID, default: 0]
             lines[receipt.emailID] = line + 1
-            let day = CalendarDay(receipt.date, in: timeZone())
-            guard !receipt.isAnnouncement, let price = corrected.price, price.amount > 0, !corrected.isTrial, day <= today else { return nil }
+            let day = receipt.day(in: timeZone())
+            guard !receipt.isAnnouncement, !corrected.isTrial, day <= today, let price = corrected.price, price.amount > 0
+            else { return nil }
             return Charge(
                 id: Charge.usageID(of: id, in: receipt.emailID, line: line), itemID: id, day: day, amount: price,
                 status: .confirmed)

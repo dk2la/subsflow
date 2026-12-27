@@ -149,7 +149,7 @@ extension Subsflow {
         }
         func isSame(_ other: String) -> Bool { GmailAddress.canonical(other) == GmailAddress.canonical(address) }
         if let known = try await mailboxes().first(where: { isSame($0.address) }) { return known.address }
-        return try await storage.scannedEmails().map(\.mailbox).filter(isSame).min() ?? address
+        return try await storage.scannedEmails().map(\.email.mailbox).filter(isSame).min() ?? address
     }
 
     func connection(of address: ConnectedMailbox.ID) async throws -> MailboxConnection? {

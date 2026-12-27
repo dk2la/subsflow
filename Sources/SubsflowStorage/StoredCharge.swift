@@ -22,7 +22,7 @@ final class StoredCharge: SyncedRecord {
     var key: String { id }
 
     /// An expected Charge is only assumed. So is that it was taken back, which another device may know better.
-    var givesWay: Bool { status == Charge.Status.expected.rawValue }
+    var standing: Standing { status == Charge.Status.expected.rawValue ? .givesWay : .usual }
 
     /// Nil if the record can't be understood, such as one saved by a newer version of the app.
     var charge: Charge? {

@@ -2,16 +2,17 @@ import Foundation
 
 /// One Receipt that the owner dismissed from the review list.
 public struct DismissedReceipt: Hashable, Sendable {
-    /// The address of the Mailbox the email is in.
-    public let mailbox: String
-    public let emailID: GmailMessageID
+    public let email: EmailReference
     /// The Finding the Receipt belonged to. Nil for everything the email shows, however it is read later.
     public let findingID: Finding.ID?
 
+    public init(_ email: EmailReference, findingID: Finding.ID?) {
+        self.email = email
+        self.findingID = findingID.map(Finding.canonical)
+    }
+
     public init(mailbox: String, emailID: GmailMessageID, findingID: Finding.ID?) {
-        self.mailbox = mailbox
-        self.emailID = emailID
-        self.findingID = findingID
+        self.init(EmailReference(mailbox, emailID), findingID: findingID)
     }
 }
 
