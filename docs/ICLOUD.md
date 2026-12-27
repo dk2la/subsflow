@@ -1,7 +1,8 @@
-# Setting up and checking iCloud sync
+# Setting up and checking iCloud sync and widgets
 
-Without this setup the app works on one device and says that it isn't syncing. On the Mac it also can't connect a
-Mailbox, because the same signing gives it iCloud Keychain, where passwords are kept.
+Without this setup the app works on one device and says that it isn't syncing, and its widgets say that they aren't set
+up. On the Mac it also can't connect a Mailbox, because the same signing gives it iCloud Keychain, where passwords are
+kept.
 
 ## Set up, once
 
@@ -11,7 +12,9 @@ Needs a paid Apple Developer Program membership, and the Account Holder or Admin
    **Identifiers** and add an **App ID** (type App) with an explicit bundle id of your own.
 2. Add an **iCloud Container**. Its id is `iCloud.` followed by the bundle id. A container can't be deleted later.
 3. In the App ID, tick **iCloud**, choose CloudKit support, and assign the container. Tick **Push Notifications**.
-4. Create `App/Local.xcconfig`, which git ignores:
+4. For the widgets, add an **App Group**. Its id is `group.` followed by the bundle id. Then add a second **App ID**,
+   which is the first bundle id followed by `.widget`. In both App IDs, tick **App Groups** and assign the group.
+5. Create `App/Local.xcconfig`, which git ignores:
 
    ```
    DEVELOPMENT_TEAM = <team id, from Membership details>
@@ -19,14 +22,15 @@ Needs a paid Apple Developer Program membership, and the Account Holder or Admin
    SUBSFLOW_SYNC = YES
    ```
 
-   If the container has another name, add `SUBSFLOW_ICLOUD_CONTAINER = <container id>`.
-5. Run `xcodegen generate` in `App`, open the project in Xcode, and add your Apple Account in Xcode's settings. Xcode
+   If the container has another name, add `SUBSFLOW_ICLOUD_CONTAINER = <container id>`. If the App Group has another
+   name, add `SUBSFLOW_APP_GROUP = <group id>`.
+6. Run `xcodegen generate` in `App`, open the project in Xcode, and add your Apple Account in Xcode's settings. Xcode
    makes the profiles with automatic signing.
-6. Run the app on the iPhone and on the Mac. Both must use the same Apple Account with iCloud turned on, and the iPhone
+7. Run the app on the iPhone and on the Mac. Both must use the same Apple Account with iCloud turned on, and the iPhone
    needs Developer Mode.
 
 CI will need the same values as GitHub Actions variables once it signs builds: `SUBSFLOW_TEAM_ID`, `SUBSFLOW_BUNDLE_ID`
-and, if it differs, `SUBSFLOW_ICLOUD_CONTAINER`.
+and, if they differ, `SUBSFLOW_ICLOUD_CONTAINER` and `SUBSFLOW_APP_GROUP`.
 
 Builds run from Xcode use CloudKit's development environment. Before the first TestFlight build, save at least one of
 every kind of record, then use **Deploy Schema Changes** in the [CloudKit Console](https://icloud.developer.apple.com).
@@ -51,3 +55,17 @@ don't reopen it while waiting: changes must appear by themselves.
 
 If you sign out of iCloud while the app is open, the system clears the app's data on that device, because it belongs to
 the account. It returns when you sign in again. Only a change that hadn't synced yet is lost.
+
+## Check the widgets by hand
+
+On the iPhone and on the Mac, with made-up Subscriptions:
+
+1. Open the app once, then add the small, medium and large widget. They show the next renewals.
+2. Change a price in the app. The widgets show the new price.
+3. Tap a row in the medium widget, and then the small widget, once with the app open and once after quitting it. The
+   app opens that Subscription.
+4. Switch between light and dark. Text is set in Inter, as in the app.
+5. Add a daily Subscription that renews today, and quit the app. After midnight the widgets show tomorrow's date
+   without the app being opened.
+
+A change from another device reaches the widgets once the app on this device has received it.

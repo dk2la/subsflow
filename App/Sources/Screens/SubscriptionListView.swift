@@ -10,6 +10,8 @@ struct SubscriptionListView: View {
     @Environment(Navigation.self) private var navigation
     @State private var query = SubscriptionQuery()
     @State private var adding: Adding?
+    @State private var export: Export?
+    @State private var exportProblem: String?
 
     private enum Adding { case subscription, usageBasedService }
 
@@ -26,7 +28,13 @@ struct SubscriptionListView: View {
                     .accessibilityLabel("Settings")
                 ThemeMenu(entries: addEntries) { Icon(.plus) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
-                    .accessibilityLabel("Add")
+                    .accessibilityLabel("Add or export")
+            }
+            if let exportProblem {
+                ProblemText(text: exportProblem)
+                    .padding(.horizontal, Metrics.sidebarInset + Metrics.rowInset)
+                    .padding(.bottom, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -45,6 +53,7 @@ struct SubscriptionListView: View {
             if case .off(let reason) = library.syncStatus { SyncNotice(reason: reason) }
         }
         .background { Rectangle().fill(ThemeColor.sidebar).ignoresSafeArea() }
+        .csvExporter($export, problem: $exportProblem)
         .themeDialog(isPresented: adding != nil) {
             switch adding {
             case .subscription:
@@ -65,6 +74,10 @@ struct SubscriptionListView: View {
         [
             .item("Add Subscription") { adding = .subscription },
             .item("Add Usage-based Service") { adding = .usageBasedService },
+            .separator,
+            .label("Export as CSV"),
+            .item("All items…") { export = .items },
+            .item("Charge history…") { export = .charges },
         ]
     }
 
