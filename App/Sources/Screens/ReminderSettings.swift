@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The settings for this device's reminders.
 struct ReminderSettings: View {
+    @Environment(Library.self) private var library
     @Environment(Reminders.self) private var reminders
 
     var body: some View {
@@ -13,7 +14,10 @@ struct ReminderSettings: View {
                         + "You can change this for each Subscription."
                 ) {
                     ThemeToggle(label: "Reminders on this \(deviceName)", isOn: reminders.isOn) { isOn in
-                        Task { await reminders.turn(on: isOn) }
+                        Task {
+                            await reminders.turn(on: isOn)
+                            await library.reload()
+                        }
                     }
                 }
             }

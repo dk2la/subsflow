@@ -14,43 +14,42 @@ final class Reminders {
     /// Why they couldn't be updated.
     private(set) var problem: String?
 
-    private let core: Subsflow
     private let centre: any ReminderCentre
     private let settings: UserDefaults
-    @ObservationIgnored private var needsUpdate = false
+    /// The core to ask next, while an update is still running.
+    @ObservationIgnored private var waiting: Subsflow?
     @ObservationIgnored private var isUpdating = false
 
     private static let isOnKey = "remindersAreOn"
 
-    init(core: Subsflow, centre: any ReminderCentre, settings: UserDefaults, isOnByDefault: Bool) {
-        self.core = core
+    init(centre: any ReminderCentre, settings: UserDefaults, isOnByDefault: Bool) {
         self.centre = centre
         self.settings = settings
         isOn = settings.object(forKey: Self.isOnKey) as? Bool ?? isOnByDefault
     }
 
+    /// Saves the setting, and asks the owner to allow notifications if needed. Refresh afterwards.
     func turn(on: Bool) async {
         isOn = on
         settings.set(on, forKey: Self.isOnKey)
         if on, await centre.isAllowed() == nil { _ = await centre.askToAllow() }
-        await refresh()
     }
 
-    /// Needed after any change to a Subscription, on a new day, and when the owner may have changed what the
+    /// Needed after any change to a Subscription, on this or another device, on a new day, and when the owner may have changed what the
     /// system allows.
-    func refresh() async {
-        needsUpdate = true
+    func refresh(from core: Subsflow) async {
+        waiting = core
         // One at a time, so that an earlier update never overwrites a later one.
         guard !isUpdating else { return }
         isUpdating = true
         defer { isUpdating = false }
-        while needsUpdate {
-            needsUpdate = false
-            await update()
+        while let core = waiting {
+            waiting = nil
+            await update(from: core)
         }
     }
 
-    private func update() async {
+    private func update(from core: Subsflow) async {
         do {
             upcoming = try await core.reminders(limit: .max)
             let due = isOn ? try await core.reminders(limit: centre.limit) : []
@@ -67,7 +66,7 @@ final class Reminders {
 
 extension Reminders {
     /// On by default on the iPhone, and off on the Mac.
-    static func forThisDevice(core: Subsflow, openLink: @escaping (URL) -> Void) -> Reminders {
+    static func forThisDevice(openLink: @escaping (URL) -> Void) -> Reminders {
         #if os(macOS)
         let isOnByDefault = false
         #else
@@ -80,6 +79,6 @@ extension Reminders {
         let centre = SystemReminderCentre(openLink: openLink)
         let settings = UserDefaults.standard
         #endif
-        return Reminders(core: core, centre: centre, settings: settings, isOnByDefault: isOnByDefault)
+        return Reminders(centre: centre, settings: settings, isOnByDefault: isOnByDefault)
     }
 }

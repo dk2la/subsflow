@@ -8,6 +8,7 @@ enum IconName: String {
     case chevronDown = "chevron-down"
     case clapperboard
     case close = "x"
+    case cloudOff = "cloud-off"
     case house
     case layers
     case more = "ellipsis"

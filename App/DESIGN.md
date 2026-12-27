@@ -35,6 +35,7 @@ their suffixes change with each release. One CSS pixel is one point.
   too, and use the sidebar's existing text styles. They cover everything, whichever Category is chosen.
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
+- **Sync notice.** Own choice: below the list, only while the app isn't syncing.
 
 Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources/Licenses`.
 
@@ -59,7 +60,7 @@ Everything outside a window, such as a reminder or a widget, opens a Subscriptio
 targets can make the links too, and the scheme is registered in `Info.plist`.
 
 - **Widgets** give this URL to `widgetURL` or `Link`. The system starts the app if needed and passes the link to
-  `ShellView`, which opens it through `Navigation.open`.
+  the window, which opens it through `Navigation.open`.
 - **Code in the app that has no window** calls `LinkOpener.open`, as reminders do. A link that arrives while the app
   is still starting waits until there is a window.
 - On the Mac, a link opens in a window that is already there, or in a new one if all are closed.
@@ -68,8 +69,9 @@ A link to a Subscription that no longer exists shows the list.
 
 ## Reminders
 
-`core.reminders()` says which are due. `Reminders` hands them to a `ReminderCentre` after every change, and holds
-this device's own on/off setting. A Subscription's own choice is saved with the Subscription.
+`core.reminders()` says which are due. `Reminders` hands them to a `ReminderCentre` whenever the `Library` reloads,
+which includes changes from another device. It also holds this device's own on/off setting. A Subscription's own
+choice is saved with the Subscription and syncs.
 
 Debug builds never schedule real notifications: they use `DebugReminderCentre`, which only prints the days. Set
 `SUBSFLOW_NOTIFICATIONS` to `allowed` or `denied` to try either answer. To get real reminders, build with
@@ -84,4 +86,4 @@ xcodebuild -project Subsflow.xcodeproj -scheme Subsflow -destination 'generic/pl
 xcodebuild -project Subsflow.xcodeproj -scheme Subsflow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 ```
 
-The bundle id is a placeholder. Pass `SUBSFLOW_BUNDLE_ID=…` to `xcodebuild` to set the real one.
+The bundle id is a placeholder. Real values go in `Local.xcconfig`: see [docs/ICLOUD.md](../docs/ICLOUD.md).

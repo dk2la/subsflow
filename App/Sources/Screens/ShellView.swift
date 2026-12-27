@@ -5,8 +5,7 @@ import SwiftUI
 struct ShellView: View {
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(LinkOpener.self) private var links
-    @State private var navigation = Navigation()
+    @Environment(Navigation.self) private var navigation
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
 
@@ -30,23 +29,18 @@ struct ShellView: View {
         .onReceive(
             NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)
         ) { _ in Task { await library.reload() } }
-        .onOpenURL(perform: navigation.open)
-        .onChange(of: links.pending, initial: true) { if let url = links.take() { navigation.open(url) } }
-        .environment(navigation)
-        .focusedSceneValue(navigation)
         .environment(\.isCompactLayout, width < Metrics.compactBreakpoint)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         #if os(macOS)
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 360, minHeight: 480)
         .background(WindowSetup())
-        // A link opens in a window that is already there, not in a new one.
-        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         #endif
     }
 
     private var twoColumns: some View {
-        HStack(spacing: 0) {
+        @Bindable var navigation = navigation
+        return HStack(spacing: 0) {
             SubscriptionListView(selection: $navigation.itemID)
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
@@ -65,7 +59,8 @@ struct ShellView: View {
     }
 
     private var oneColumn: some View {
-        ZStack {
+        @Bindable var navigation = navigation
+        return ZStack {
             SubscriptionListView(selection: $navigation.itemID)
                 .accessibilityHidden(navigation.page == .settings || hasSelection)
             if navigation.page == .settings {

@@ -14,12 +14,20 @@ final class Library {
     private(set) var problem: String?
     /// This device's reminders, which follow every change made here.
     let reminders: Reminders
-    let core: Subsflow
+    /// Whether changes reach the owner's other devices.
+    var syncStatus = SyncStatus.off(.notSetUp)
+    private(set) var core: Subsflow
 
     init(core: Subsflow, reminders: Reminders) {
         self.core = core
         self.reminders = reminders
         today = core.today
+    }
+
+    /// Goes on with another core on the same data.
+    func use(_ core: Subsflow) async {
+        self.core = core
+        await reload()
     }
 
     /// Asks the core again. Needed after any change that doesn't go through this class, and on a new day.
@@ -33,7 +41,7 @@ final class Library {
             problem = error.localizedDescription
         }
         // Not awaited, because it may wait for the owner to allow notifications.
-        Task { await reminders.refresh() }
+        Task { await reminders.refresh(from: core) }
     }
 
     func add(_ details: SubscriptionDetails, state: SubscriptionState) async throws -> Subscription.ID {

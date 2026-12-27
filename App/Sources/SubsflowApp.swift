@@ -2,22 +2,22 @@ import SwiftUI
 
 @main
 struct SubsflowApp: App {
-    @State private var library: Result<Library, any Error>
+    @State private var data: OwnerData
     @State private var links: LinkOpener
 
     init() {
         // Before the app finishes launching, or a reminder that launched it would be missed.
         let links = LinkOpener()
         _links = State(initialValue: links)
-        _library = State(initialValue: Result { try Library.open(openLink: links.open) })
+        _data = State(initialValue: OwnerData(reminders: .forThisDevice(openLink: links.open)))
     }
 
     var body: some Scene {
         WindowGroup {
-            switch library {
-            case .success(let library): ShellView().environment(library).environment(library.reminders).environment(links)
-            case .failure(let error): CannotOpenView(reason: error.localizedDescription)
-            }
+            WindowContent()
+                .environment(data)
+                .environment(links)
+                .task { await data.open() }
         }
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)
@@ -25,6 +25,31 @@ struct SubsflowApp: App {
         .windowResizability(.contentMinSize)
         #endif
         .commands { SettingsCommand() }
+    }
+}
+
+/// One window. It takes links from the start, although the data may take a moment to open.
+private struct WindowContent: View {
+    @Environment(OwnerData.self) private var data
+    @Environment(LinkOpener.self) private var links
+    @State private var navigation = Navigation()
+
+    var body: some View {
+        Group {
+            switch data.library {
+            case .success(let library): ShellView().environment(library).environment(library.reminders)
+            case .failure(let error): CannotOpenView(reason: error.localizedDescription)
+            case nil: Rectangle().fill(ThemeColor.background).ignoresSafeArea()
+            }
+        }
+        .environment(navigation)
+        .focusedSceneValue(navigation)
+        .onOpenURL(perform: navigation.open)
+        .onChange(of: links.pending, initial: true) { if let url = links.take() { navigation.open(url) } }
+        #if os(macOS)
+        // A link opens in a window that is already there, not in a new one.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        #endif
     }
 }
 

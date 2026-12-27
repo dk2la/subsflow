@@ -23,5 +23,11 @@
 	</array>
 	<key>ATSApplicationFontsPath</key>
 	<string>.</string>
+	<key>SubsflowICloudContainer</key>
+	<string>$(SUBSFLOW_SYNC_CONTAINER)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>
