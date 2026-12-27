@@ -51,7 +51,8 @@ don't reopen it while waiting: changes must appear by themselves.
 6. Quit the app on the iPhone, sign out of iCloud, and open it. The Subscriptions are still there and it says that you
    are signed out. Add one, then sign in again. It reaches the Mac.
 7. In the CloudKit Console, look at the records in the private database, zone `com.apple.coredata.cloudkit.zone`. They
-   hold no email text, password or key.
+   hold no email text, password or key. The only exception is the sender and subject of a Receipt that waits in the
+   review list because it couldn't be read. Once it has been dealt with, and each device has Scanned again, they are gone.
 
 If you sign out of iCloud while the app is open, the system clears the app's data on that device, because it belongs to
 the account. It returns when you sign in again. Only a change that hadn't synced yet is lost.

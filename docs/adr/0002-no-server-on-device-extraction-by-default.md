@@ -1,3 +1,5 @@
 # No server, and on-device extraction by default
 
 Receipts are private financial data, so the app has no server of its own: each device reads Gmail directly and syncs through the owner's private iCloud. Details are extracted by Apple's on-device model by default. OpenRouter, with the owner's API key and chosen model, is an explicit opt-in for better accuracy, and it receives only emails that look like receipts. Email text is not stored, only the extracted details and a link to the original.
+
+There is one exception. The sender and subject of a Receipt that couldn't be read are stored and synced, because nothing else tells the owner which email it is. They are deleted once the Receipt has been read, filled in or dismissed. Each device deletes them from its own records ([ADR 0003](0003-each-device-writes-only-its-own-records.md)): the one where it happened at once, and any other at the end of its next Scan. While the app stays open, it can still put them back when the owner undoes that step.
