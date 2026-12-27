@@ -9,15 +9,18 @@ public struct Subscription: Hashable, Sendable, Identifiable {
     public var details: SubscriptionDetails
     public var state: SubscriptionState
     public var reminders: ReminderChoices
+    /// The Finding it was confirmed from. Nil if the owner entered it by hand.
+    public var source: ItemSource?
 
     public init(
         id: UUID = UUID(), details: SubscriptionDetails, state: SubscriptionState = .active,
-        reminders: ReminderChoices = ReminderChoices()
+        reminders: ReminderChoices = ReminderChoices(), source: ItemSource? = nil
     ) {
         self.id = id
         self.state = state
         self.details = details
         self.reminders = reminders
+        self.source = source
     }
 }
 

@@ -15,17 +15,22 @@ final class FakeMailbox: Mailbox {
 
     let address: String
     private let messages: [Message]
+    private let problem: MailboxError?
     private let opened = Mutex<[GmailMessageID]>([])
 
-    init(_ messages: [Message], address: String = "owner@example.com") {
+    init(_ messages: [Message], address: String = "owner@example.com", problem: MailboxError? = nil) {
         self.address = address
+        self.problem = problem
         self.messages = messages
     }
 
     /// The emails whose text was downloaded.
     var openedIDs: [GmailMessageID] { opened.withLock { $0 } }
 
-    func headers(in range: DateInterval) async throws -> [EmailHeader] { messages.map(\.header) }
+    func headers(in range: DateInterval) async throws -> [EmailHeader] {
+        if let problem { throw problem }
+        return messages.map(\.header)
+    }
 
     func text(of id: GmailMessageID) async throws -> String? {
         opened.withLock { $0.append(id) }

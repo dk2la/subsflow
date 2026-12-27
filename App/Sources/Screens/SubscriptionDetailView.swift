@@ -93,6 +93,7 @@ struct SubscriptionDetailView: View {
             if let page = details.cancellationPage {
                 CancellationLinkRow(page: page) { openURL(page.url) }
             }
+            if let source = subscription.source { ValueRow(label: "Mailbox", value: source.mailbox) }
         }
     }
 

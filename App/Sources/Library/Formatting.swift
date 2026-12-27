@@ -30,6 +30,14 @@ extension CalendarDay {
     }
 }
 
+extension Date {
+    /// The day here, such as `2 January 2027`.
+    var dayText: String { CalendarDay(self, in: .current).text }
+
+    /// Such as `2 January 2027, 14:05`.
+    var momentText: String { "\(dayText), \(formatted(.dateTime.hour().minute().locale(Locale(identifier: "en_GB"))))" }
+}
+
 extension RenewalInterval {
     /// Such as `Monthly` or `Every 3 months`.
     var text: String {

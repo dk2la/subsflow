@@ -27,8 +27,8 @@ private struct ExportedItem {
     let kind: String
     let name: String
     let category: String
-    /// The address of the Mailbox it was found in. Empty if the owner added it by hand.
-    let mailbox: String
+    /// The addresses of the Mailboxes it was found in. Empty if the owner added it by hand.
+    let mailboxes: String
     /// Only a Subscription has these.
     var state = ""
     var price = ""
@@ -43,8 +43,7 @@ private struct ExportedItem {
         kind = "Subscription"
         name = details.name
         category = details.category.exportName
-        // TODO: #12 records the source Mailbox. Fill it in here and in the initializer below.
-        mailbox = ""
+        mailboxes = exportText(of: [subscription.source].compactMap(\.self))
         state = subscription.state.exportName
         price = details.price.amount.exportText
         currency = details.price.currency
@@ -59,7 +58,7 @@ private struct ExportedItem {
         kind = "Usage-based Service"
         name = service.details.name
         category = service.details.category.exportName
-        mailbox = ""
+        mailboxes = exportText(of: [service.source].compactMap(\.self))
     }
 
     static let header = [
@@ -70,9 +69,15 @@ private struct ExportedItem {
     var row: [CSVCell] {
         [
             .text(kind), .text(name), .text(state), .number(price), .text(currency), .text(interval),
-            .text(nextRenewal), .text(lastUsableDay), .text(category), .text(mailbox),
+            .text(nextRenewal), .text(lastUsableDay), .text(category), .text(mailboxes),
         ]
     }
+}
+
+/// Several Mailboxes share one cell, separated by commas.
+private func exportText(of sources: [ItemSource]) -> String {
+    var seen = Set<String>()
+    return sources.map(\.mailbox).filter { seen.insert($0).inserted }.joined(separator: ", ")
 }
 
 private let chargeHeader = ["Date", "Kind", "Name", "Amount", "Currency", "Status", "Category", "Mailbox"]
@@ -86,7 +91,7 @@ private func chargeRows(_ history: ChargeHistory, of items: [ExportedItem]) -> [
                 .text(charge.day.description), .text(item.kind), .text(item.name),
                 .number(charge.amount.amount.exportText), .text(charge.amount.currency),
                 .text(charge.status == .expected ? "Expected" : "Confirmed"), .text(item.category),
-                .text(item.mailbox),
+                .text(item.mailboxes),
             ]
         }
 }

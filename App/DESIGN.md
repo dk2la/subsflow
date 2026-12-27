@@ -78,6 +78,12 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
 `SUBSFLOW_NOTIFICATIONS` to `allowed` or `denied` to try either answer. To get real reminders, build with
 `-configuration Release`.
 
+- `Library.scans` holds the connected Mailboxes, their Scans and what waits for review. `Screen` lists the screens that
+  take the place of a Subscription; setting `Navigation`'s `screen` opens one.
+- To try Mailboxes and the review list without an account or Apple Intelligence, also set `SUBSFLOW_FAKE_GMAIL=1`.
+  Any address works with any app password except `wrong`, and one that starts with `broken` connects but can't be
+  Scanned. This is left out of release builds.
+
 ## Build
 
 ```sh

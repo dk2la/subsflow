@@ -5,6 +5,7 @@ import SwiftUI
 struct SubscriptionListView: View {
     /// The id of a Subscription or a Usage-based Service.
     @Binding var selection: UUID?
+    @Binding var screen: Screen?
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
     @State private var query = SubscriptionQuery()
@@ -39,6 +40,7 @@ struct SubscriptionListView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     totals
                     SidebarSearchField(prompt: "Search", text: $query.search)
+                    ScreenRows(screen: $screen).padding(.top, 8)
                     categories.padding(.top, 8)
                     listHeader
                     list

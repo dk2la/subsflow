@@ -11,7 +11,9 @@ enum IconName: String {
     case cloudOff = "cloud-off"
     case externalLink = "external-link"
     case house
+    case inbox
     case layers
+    case mail
     case more = "ellipsis"
     case pencil
     case plus

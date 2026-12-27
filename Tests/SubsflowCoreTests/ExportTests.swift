@@ -69,6 +69,25 @@ import Testing
                 + "2027-01-09,Usage-based Service,\"Nimbus, Inc.\",0.375,KWD,Confirmed,Work,\r\n")
     }
 
+    @Test func whatAScanFoundSaysInWhichMailbox() async throws {
+        let storage = InMemoryStorage()
+        let source = ItemSource(mailbox: "owner@example.com", findingID: "made-up")
+        let rent = Subscription(details: .sample("Rent", next: "2027-01-31"), source: source)
+        let cloud = UsageBasedService(details: .init(name: "Nimbus", category: .work), source: source)
+        await storage.save(rent)
+        await storage.save(cloud)
+        await storage.save(
+            Charge(id: "1", itemID: cloud.id, day: .on("2027-01-09"), amount: Money(5, "EUR"), status: .confirmed))
+        let core = clock.core(storage)
+
+        let items = String(decoding: try await core.export(.items), as: UTF8.self)
+        let charges = String(decoding: try await core.export(.charges), as: UTF8.self)
+
+        #expect(items.contains("Subscription,Rent,Active,850,EUR,1 month,2027-01-31,,Home,owner@example.com\r\n"))
+        #expect(items.contains("Usage-based Service,Nimbus,,,,,,,Work,owner@example.com\r\n"))
+        #expect(charges.hasSuffix("\r\n2027-01-09,Usage-based Service,Nimbus,5,EUR,Confirmed,Work,owner@example.com\r\n"))
+    }
+
     /// The first thing asked of the core may be an export.
     @Test func renewalsMissedSinceTheLastTimeAreAccountedFor() async throws {
         try await core.add(.sample("Rent", next: "2027-01-31"))

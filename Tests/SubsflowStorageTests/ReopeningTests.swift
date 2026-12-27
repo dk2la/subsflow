@@ -11,11 +11,15 @@ import Testing
     deinit { try? FileManager.default.removeItem(at: folder) }
 
     /// A new core on the same store, in a folder that doesn't exist at first.
-    private func open(on day: String = "2026-12-26") throws -> Subsflow {
+    private func open(
+        on day: String = "2026-12-26", reader: CountingReader? = nil, connector: any MailboxConnector = NoConnector(),
+        secrets: InMemorySecrets = InMemorySecrets()
+    ) throws -> Subsflow {
         let now = CalendarDay(day)!.date
         return Subsflow(
-            reader: reader, storage: try SwiftDataStorage(url: folder.appending(path: "Subsflow.store")), now: { now },
-            timeZone: { .gmt })
+            reader: reader ?? self.reader,
+            storage: try SwiftDataStorage(url: folder.appending(path: "Subsflow.store")), connector: connector,
+            secrets: secrets, now: { now }, timeZone: { .gmt })
     }
 
     private let slate = SubscriptionDetails(
@@ -124,6 +128,41 @@ import Testing
         #expect(try await open().findings() == findings)
     }
 
+    @Test func aConnectedMailboxAndItsLastScanAreStillThere() async throws {
+        let secrets = InMemorySecrets()
+        func core() throws -> Subsflow { try open(connector: OneEmailConnector(), secrets: secrets) }
+        try await core().connect("owner@example.com", appPassword: Secret("made up"))
+        try await core().connect("other@example.com", appPassword: Secret("made up"))
+        #expect(try await core().mailboxes().map(\.lastScan) == [nil, nil])
+
+        try await core().scan("owner@example.com", .last(days: 30))
+        try await core().disconnect("other@example.com")
+
+        let mailboxes = try await core().mailboxes()
+        #expect(mailboxes.map(\.address) == ["owner@example.com"])
+        #expect(mailboxes.first?.connection == .appPassword)
+        #expect(mailboxes.first?.lastScan == CalendarDay("2026-12-26")!.date)
+    }
+
+    @Test func confirmedItemsStillKnowTheirMailbox() async throws {
+        try await open().scan(OneEmail(), .last(days: 30))
+        let usage = CountingReader(kind: .usageBased)
+        try await open(reader: usage).scan(OneEmail(address: "work@example.com"), .last(days: 30))
+        let findings = try await open().findings()
+        #expect(findings.map(\.kind) == [.subscription, .usageBased])
+
+        let subscription = try await open().confirm(findings[0].id, as: slate)
+        let service = try await open().confirm(
+            findings[1].id, as: UsageBasedServiceDetails(name: "Nimbus", category: .work))
+
+        #expect(try await open().subscriptions().matching() == [subscription])
+        #expect(try await open().usageBasedServices().matching() == [service])
+        #expect(subscription.source?.mailbox == "owner@example.com")
+        #expect(service.source?.mailbox == "work@example.com")
+        #expect(try await open().charges().of(service.id).count == 1)
+        #expect(try await open().findings().isEmpty)
+    }
+
     @Test func aStoreThatCannotBeOpenedIsAnError() throws {
         try Data("not a folder".utf8).write(to: folder)
         #expect(throws: (any Error).self) { try open() }
@@ -131,7 +170,7 @@ import Testing
 }
 
 struct OneEmail: Mailbox {
-    let address = "owner@example.com"
+    var address = "owner@example.com"
 
     func headers(in range: DateInterval) -> [EmailHeader] {
         [
@@ -144,13 +183,20 @@ struct OneEmail: Mailbox {
     func text(of id: GmailMessageID) -> String? { "You paid €9.99" }
 }
 
+struct OneEmailConnector: MailboxConnector {
+    func open(_ mailbox: ConnectedMailbox, secret: Secret) -> any Mailbox { OneEmail(address: mailbox.address) }
+}
+
 actor CountingReader: ReceiptReader {
     private(set) var reads = 0
+    private let kind: ReceiptItem.Kind
+
+    init(kind: ReceiptItem.Kind = .subscription) { self.kind = kind }
 
     func checkReady() {}
 
     func read(_ email: Email) -> ReadingResult {
         reads += 1
-        return .items([ReceiptItem(service: "Streamly", kind: .subscription, price: Money(9.99, "EUR"))])
+        return .items([ReceiptItem(service: "Streamly", kind: kind, price: Money(9.99, "EUR"))])
     }
 }

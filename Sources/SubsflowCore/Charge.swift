@@ -31,6 +31,12 @@ public struct Charge: Hashable, Sendable, Identifiable {
     public static func renewalID(of subscription: Subscription.ID, on renewal: CalendarDay) -> String {
         "\(subscription.uuidString)/\(renewal)"
     }
+
+    /// The id of the Charge that a Receipt shows for a Usage-based Service, which can take several on one day.
+    /// - Parameter line: 0, or higher if the email shows more than one for this service.
+    public static func usageID(of service: UsageBasedService.ID, in email: GmailMessageID, line: Int = 0) -> String {
+        "\(service.uuidString)/\(email.hex)/\(line)"
+    }
 }
 
 /// All Charges at one moment, expected and confirmed.
