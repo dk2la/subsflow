@@ -1,7 +1,7 @@
 import Foundation
 
 /// Everything the core keeps. Each concern has its own protocol.
-public protocol Storage: ScannedEmailStorage, SubscriptionStorage {}
+public protocol Storage: ScannedEmailStorage, SubscriptionStorage, ChargeStorage {}
 
 /// Where the core keeps what it learned from emails.
 public protocol ScannedEmailStorage: Sendable {

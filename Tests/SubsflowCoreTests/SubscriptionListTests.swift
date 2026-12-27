@@ -20,6 +20,20 @@ import Testing
         #expect(names(list.matching()) == ["Soonest", "Soon", "Later", "Next year"])
     }
 
+    /// So the next Charges are always at the top.
+    @Test func whatNoLongerRenewsComesLast() async throws {
+        let core = makeCore(FakeReader())
+        try await core.add(.sample("Gone", next: "2027-01-01"), state: .ended)
+        try await core.add(.sample("Usable for long", next: "2027-01-03"), state: .cancelled)
+        try await core.add(.sample("Usable", next: "2027-01-02"), state: .cancelled)
+        try await core.add(.sample("Active", next: "2027-02-02"))
+        try await core.add(.sample("Trial", next: "2027-02-01"), state: .trial)
+
+        #expect(
+            names(try await core.subscriptions().matching())
+                == ["Trial", "Active", "Usable", "Usable for long", "Gone"])
+    }
+
     @Test func sameDayRenewalsAreInNameOrder() async throws {
         let list = try await list(.sample("Slate"), .sample("Fernway"), .sample("Quill"))
         #expect(names(list.matching()) == ["Fernway", "Quill", "Slate"])

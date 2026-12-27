@@ -9,6 +9,7 @@ public actor InMemoryStorage: Storage {
 
     private var emails: [Key: ScannedEmail] = [:]
     private var tracked: [Subscription.ID: Subscription] = [:]
+    private var taken: [Charge.ID: Charge] = [:]
 
     public init() {}
 
@@ -17,14 +18,29 @@ public actor InMemoryStorage: Storage {
     public func save(_ email: ScannedEmail) {
         emails[Key(mailbox: email.mailbox, emailID: email.emailID)] = email
     }
+
     public func subscriptions() -> [Subscription] { Array(tracked.values) }
 
     public func save(_ subscription: Subscription) { tracked[subscription.id] = subscription }
 
-    public func updateSubscription(_ id: Subscription.ID, _ change: @Sendable (inout Subscription) -> Void) -> Bool {
+    public func updateSubscription(_ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge])
+        rethrows -> Bool
+    {
         guard var subscription = tracked[id] else { return false }
-        change(&subscription)
+        let charges = try change(&subscription)
         tracked[id] = subscription
+        for charge in charges where taken[charge.id] == nil { taken[charge.id] = charge }
+        return true
+    }
+
+    public func charges() -> [Charge] { Array(taken.values) }
+
+    public func save(_ charge: Charge) { taken[charge.id] = charge }
+
+    public func updateCharge(_ id: Charge.ID, _ change: @Sendable (inout Charge) -> Void) -> Bool {
+        guard var charge = taken[id] else { return false }
+        change(&charge)
+        taken[id] = charge
         return true
     }
 }

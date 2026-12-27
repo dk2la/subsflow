@@ -44,15 +44,31 @@ import Testing
         (.sample(price: Money(-5, "EUR")), .price),
         (.sample(every: .init(0, .month)), .interval),
         (.sample(every: .init(Int.max, .year)), .interval),
+        (.sample(next: "2025-12-25"), .nextRenewal),
     ])
     func detailsThatMakeNoSenseAreRefused(details: SubscriptionDetails, problem: SubscriptionDetails.Problem) async throws {
         let rent = try await core.add(.sample("Rent"))
-        #expect(details.problems == [problem])
+        #expect(details.problems(today: .on("2026-12-26")) == [problem])
 
         await #expect(throws: SubscriptionError.invalid([problem])) { try await core.add(details) }
         await #expect(throws: SubscriptionError.invalid([problem])) { try await core.edit(rent.id, details) }
 
         #expect(try await core.subscriptions().matching() == [rent])
+    }
+
+    @Test func aRenewalDateUpToAYearAgoIsAccepted() async throws {
+        try await core.add(.sample(every: .init(1, .year), next: "2025-12-26"))
+        #expect(try await core.subscriptions().matching().first?.details.renewal.next == .on("2026-12-26"))
+    }
+
+    /// Such as the name of one that Ended years ago.
+    @Test func anOldDateThatStaysTheSameDoesNotPreventAnEdit() async throws {
+        let clock = FakeClock("2027-01-10")
+        let core = clock.core()
+        let id = try await core.add(.sample("Rent", next: "2027-01-31"), state: .cancelled).id
+        clock.set("2029-01-10")
+        try await core.edit(id, .sample("Flat", next: "2027-01-31"))
+        #expect(try await core.subscriptions()[id]?.details.name == "Flat")
     }
 
     @Test func spacesAroundANameAreRemoved() async throws {

@@ -43,7 +43,7 @@ public struct SubscriptionQuery: Hashable, Sendable {
 }
 
 public enum SubscriptionOrder: Hashable, Sendable, CaseIterable {
-    /// Soonest first.
+    /// Soonest first. Those that no longer renew come last: Cancelled ones by their last usable day, then Ended ones.
     case nextRenewal
     /// Highest price of one renewal first, one currency after the other, because prices are never converted.
     case price
@@ -53,7 +53,9 @@ public enum SubscriptionOrder: Hashable, Sendable, CaseIterable {
     func areInOrder(_ a: Subscription, _ b: Subscription) -> Bool {
         let (left, right) = (a.details, b.details)
         switch self {
-        case .nextRenewal where left.renewal.next != right.renewal.next:
+        case .nextRenewal where rank(a.state) != rank(b.state):
+            return rank(a.state) < rank(b.state)
+        case .nextRenewal where a.state != .ended && left.renewal.next != right.renewal.next:
             return left.renewal.next < right.renewal.next
         case .price where left.price.currency != right.price.currency:
             return left.price.currency < right.price.currency
@@ -65,4 +67,6 @@ public enum SubscriptionOrder: Hashable, Sendable, CaseIterable {
             return (left.renewal.next, a.id.uuidString) < (right.renewal.next, b.id.uuidString)
         }
     }
+
+    private func rank(_ state: SubscriptionState) -> Int { state.renews ? 0 : state == .cancelled ? 1 : 2 }
 }

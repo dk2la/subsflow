@@ -10,19 +10,26 @@ extension SubscriptionDetails {
         case price
         /// The interval isn't between 1 and 999 units.
         case interval
+        /// The next renewal is more than a year ago, which is most likely a mistyped year.
+        case nextRenewal
     }
 
     /// What must change before these details can be saved.
-    public var problems: Set<Problem> {
+    /// - Parameter original: the details they replace, if any. Its renewal date is accepted however old it is.
+    public func problems(today: CalendarDay, replacing original: SubscriptionDetails? = nil) -> Set<Problem> {
         var problems = Set<Problem>()
         if trimmedName.isEmpty { problems.insert(.name) }
         if !(price.amount > 0) { problems.insert(.price) }
         if !(1...999).contains(renewal.interval.count) { problems.insert(.interval) }
+        if renewal.next != original?.renewal.next, renewal.next < today.adding(months: -12, dayOfMonth: today.day) {
+            problems.insert(.nextRenewal)
+        }
         return problems
     }
 
     /// The details as they are saved. Throws if there are problems.
-    func checked() throws -> SubscriptionDetails {
+    func checked(today: CalendarDay, replacing original: SubscriptionDetails? = nil) throws -> SubscriptionDetails {
+        let problems = problems(today: today, replacing: original)
         guard problems.isEmpty else { throw SubscriptionError.invalid(problems) }
         var details = self
         details.name = trimmedName
