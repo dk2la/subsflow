@@ -51,6 +51,13 @@ extension CalendarDay: Comparable {
 }
 
 extension CalendarDay {
+    /// The moment it is that hour on this day in a time zone.
+    func date(at hour: Int, in timeZone: TimeZone) -> Date {
+        var calendar = Self.calendar
+        calendar.timeZone = timeZone
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+    }
+
     func adding(days: Int) -> CalendarDay {
         CalendarDay(Self.calendar.date(byAdding: .day, value: days, to: date)!, in: .gmt)
     }
