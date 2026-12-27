@@ -14,6 +14,8 @@ public struct Subscription: Hashable, Sendable, Identifiable {
     public var sources: [ItemSource]
     /// When the owner decided what Receipts could change. The core keeps it.
     public var decisions: OwnerDecisions
+    /// What it replaces, if the owner made it by merging others.
+    public var merged: MergedSubscriptions?
 
     /// The Finding it was confirmed from.
     public var source: ItemSource? { sources.first }

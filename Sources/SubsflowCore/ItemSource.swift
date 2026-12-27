@@ -73,10 +73,16 @@ extension Finding {
     /// The id of the item it becomes. It follows from the Finding, so two devices that confirm the same one
     /// before they sync get one item. Confirmed as the other kind, it is another item with Charges of its own.
     func itemID(as kind: ReceiptItem.Kind) -> UUID {
-        let name = kind == self.kind ? id : "\(id)|\(kind.rawValue)"
+        UUID(hashOf: kind == self.kind ? id : "\(id)|\(kind.rawValue)")
+    }
+}
+
+extension UUID {
+    /// Always the same one for the same text.
+    init(hashOf name: String) {
         var bytes = Array(SHA256.hash(data: Data(name.utf8)).prefix(16))
         bytes[6] = bytes[6] & 0x0F | 0x80
         bytes[8] = bytes[8] & 0x3F | 0x80
-        return bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+        self = bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
     }
 }

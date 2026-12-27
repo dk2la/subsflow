@@ -4,6 +4,10 @@ extension RenewalInterval {
     /// never be for two renewals at once.
     var tolerance: Int { min(approximateDays / 4, 14) }
 
+    /// How many days apart two merged Subscriptions may show the same amount and still mean one Charge. Kept short, so
+    /// that two real Charges are less likely to be taken for one.
+    var sameChargeLimit: Int { min(tolerance, 3) }
+
     /// Whether both are equally long, such as 12 months and 1 year.
     func isSame(as other: RenewalInterval) -> Bool { exactly == other.exactly }
 

@@ -12,6 +12,7 @@ public struct UndoableChange: Hashable, Sendable {
         case confirmedFinding
         case sawNotice
         case filledInReceipt
+        case merged
         /// A Finding or an unreadable Receipt. Its `items` are empty, because nothing tracked changed.
         case dismissed
     }

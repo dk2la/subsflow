@@ -5,24 +5,25 @@ extension Subsflow {
     /// Everything tracked as it stands today. None of it is saved: only something the owner did is, together with what
     /// had passed by then. Otherwise a device that was offline could replace a newer edit made on another one.
     func reconciled() async throws -> (subscriptions: [Reconciliation], charges: [Charge]) {
-        // Charges come last, so that a renewal saved in between is in at least one of the two.
-        let subscriptions = try await storage.subscriptions()
+        let tracked = try await tracked()
         let services = try await storage.usageBasedServices()
-        let receipts = try await receiptsByFinding()
-        let saved = Dictionary(grouping: try await storage.charges(), by: \.itemID)
-
-        let reconciled = subscriptions.map { subscription in
-            Reconciliation(
-                subscription, receipts: subscription.sources.receipts(in: receipts),
-                saved: saved[subscription.id] ?? [], today: today, timeZone: timeZone())
-        }
-        var charges = Dictionary(saved.values.joined().map { ($0.id, $0) }) { first, _ in first }
+        let reconciled = tracked.current.map(tracked.reconcile)
+        var charges = tracked.savedCharges(of: services.map(\.id))
         for charge in reconciled.flatMap(\.charges) { charges[charge.id] = charge }
         for service in services {
-            let receipts = service.sources.receipts(in: receipts)
+            let receipts = service.sources.receipts(in: tracked.receipts)
             for charge in usageCharges(of: service.id, receipts) { charges[charge.id] = charge }
         }
         return (reconciled, Array(charges.values))
+    }
+
+    /// Everything about Subscriptions that is stored.
+    func tracked() async throws -> TrackedSubscriptions {
+        // Charges come last, so that a renewal saved in between is in at least one of the two.
+        let subscriptions = try await storage.subscriptions()
+        let receipts = try await receiptsByFinding()
+        return TrackedSubscriptions(
+            subscriptions, receipts: receipts, saved: try await storage.charges(), today: today, timeZone: timeZone())
     }
 
     /// The Receipts read so far, without dismissed ones, by the id of the Finding they belong to, newest first.
@@ -42,15 +43,15 @@ extension Subsflow {
     func update(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription, CalendarDay) throws -> Void
     ) async throws -> SubscriptionChange {
-        let (today, decisionDay, timeZone) = (today, decisionDay, timeZone())
-        let receipts = try await receiptsByFinding()
-        let saved = try await storage.charges().filter { $0.itemID == id }
+        let (decisionDay, tracked) = (decisionDay, try await tracked())
+        let today = tracked.today
+        // It may have been merged into another one since the owner chose it.
+        guard let id = tracked.current(id)?.id else { throw SubscriptionError.notFound }
+        let saved = Set(tracked.savedCharges(of: [id]).keys)
         let result = Mutex<SubscriptionChange?>(nil)
         let found = try await storage.updateSubscription(id) { stored in
             let before = stored
-            let current = Reconciliation(
-                stored, receipts: stored.sources.receipts(in: receipts), saved: saved, today: today,
-                timeZone: timeZone)
+            let current = tracked.reconcile(tracked.complete(stored))
             var changed = current.subscription
             try change(&changed, today)
             let affectsCharges = changed.recordDecisions(since: current.subscription, on: decisionDay)
@@ -62,10 +63,11 @@ extension Subsflow {
             if changed.details.price == current.subscription.details.price {
                 changed.details.price = stored.details.price
             }
+            (changed.sources, changed.merged) = (stored.sources, stored.merged)
             stored = changed
             result.withLock {
                 $0 = SubscriptionChange(
-                    before: before, after: changed, affectsCharges: affectsCharges, charges: Set(saved.map(\.id)))
+                    before: before, after: changed, affectsCharges: affectsCharges, charges: saved)
             }
             return affectsCharges ? current.passedRenewals : []
         }
