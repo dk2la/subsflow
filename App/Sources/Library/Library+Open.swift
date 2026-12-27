@@ -89,18 +89,22 @@ final class OwnerData {
         let environment = ProcessInfo.processInfo.environment
         if environment["SUBSFLOW_FAKE_GMAIL"] != nil, environment["SUBSFLOW_STORE"] != nil {
             return Subsflow(
-                reader: FakeReceiptReader(), storage: storage, connector: FakeGmailConnector(), secrets: fakeSecrets)
+                reader: FakeReceiptReader(), storage: storage, connector: FakeGmailConnector(), secrets: fakeSecrets,
+                openRouter: FakeOpenRouter(), readingSettings: fakeReadingSettings)
         }
         #endif
-        return Subsflow(reader: reader(), storage: storage, connector: GmailConnector(), secrets: KeychainSecrets())
+        return Subsflow(
+            reader: OnDeviceReceiptReader(), storage: storage, connector: GmailConnector(), secrets: KeychainSecrets(),
+            openRouter: OpenRouter(), readingSettings: readingSettings)
     }
 
     #if DEBUG
     private static let fakeSecrets = InMemorySecrets()
+    private static let fakeReadingSettings = InMemoryReadingSettings()
+    private static let readingSettings = DeviceReadingSettings(suiteName: "subsflow-debug")
+    #else
+    private static let readingSettings = DeviceReadingSettings()
     #endif
-
-    /// What reads Receipts. The only place that chooses it.
-    private static func reader() -> any ReceiptReader { OnDeviceReceiptReader() }
 }
 
 extension ICloudSync {

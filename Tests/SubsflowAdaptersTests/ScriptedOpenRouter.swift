@@ -28,11 +28,12 @@ final class ScriptedOpenRouter: Sendable {
     init(
         key: [Reply] = [Reply(body: #"{"data":{"is_management_key":false,"limit_remaining":null}}"#)],
         model: [Reply] = [Reply(body: #"{"data":{"id":"example/reader-1","supported_parameters":["structured_outputs"]}}"#)],
-        chat: [Reply] = []
+        models: [Reply] = [], chat: [Reply] = []
     ) {
         state = Mutex(
             State(replies: [
                 "/api/v1/key": key, "/api/v1/model/example/reader-1": model, "/api/v1/chat/completions": chat,
+                "/api/v1/models/user": models,
             ]))
     }
 
@@ -42,8 +43,14 @@ final class ScriptedOpenRouter: Sendable {
 
     func reader(key: String = key, model: String = model) -> OpenRouterReceiptReader {
         OpenRouterReceiptReader(
-            key: OpenRouterKey(key), model: model, send: { try self.answer($0) },
-            wait: { duration in self.state.withLock { $0.waits.append(duration) } })
+            requests: OpenRouterRequests(
+                key: OpenRouterKey(key), send: { try self.answer($0) },
+                wait: { duration in self.state.withLock { $0.waits.append(duration) } }), model: model)
+    }
+
+    func service() -> OpenRouter {
+        OpenRouter(
+            send: { try self.answer($0) }, wait: { duration in self.state.withLock { $0.waits.append(duration) } })
     }
 
     private func answer(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
