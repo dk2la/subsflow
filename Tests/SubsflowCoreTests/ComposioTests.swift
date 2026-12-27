@@ -383,6 +383,8 @@ private struct FullStorage: Storage {
     func updateUsageBasedService(
         _ id: UsageBasedService.ID, _ change: @Sendable (inout UsageBasedService) -> Void
     ) throws -> Bool { throw Full() }
+    func seenNotices() async -> Set<Notice.ID> { await inner.seenNotices() }
+    func setSeen(_ isSeen: Bool, _ id: Notice.ID) throws { throw Full() }
     func dismissedReceipts() async -> [DismissedReceipt] { await inner.dismissedReceipts() }
     func dismiss(_ receipts: [DismissedReceipt]) throws { throw Full() }
     func restore(_ receipts: [DismissedReceipt]) throws { throw Full() }

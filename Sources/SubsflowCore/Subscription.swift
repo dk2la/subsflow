@@ -9,18 +9,26 @@ public struct Subscription: Hashable, Sendable, Identifiable {
     public var details: SubscriptionDetails
     public var state: SubscriptionState
     public var reminders: ReminderChoices
-    /// The Finding it was confirmed from. Nil if the owner entered it by hand.
-    public var source: ItemSource?
+    /// The Findings whose Receipts are for it: the one it was confirmed from, and any others that belong to it. Empty
+    /// if the owner entered it by hand.
+    public var sources: [ItemSource]
+    /// When the owner decided what Receipts could change. The core keeps it.
+    public var decisions: OwnerDecisions
+
+    /// The Finding it was confirmed from.
+    public var source: ItemSource? { sources.first }
 
     public init(
         id: UUID = UUID(), details: SubscriptionDetails, state: SubscriptionState = .active,
-        reminders: ReminderChoices = ReminderChoices(), source: ItemSource? = nil
+        reminders: ReminderChoices = ReminderChoices(), source: ItemSource? = nil,
+        decisions: OwnerDecisions = OwnerDecisions()
     ) {
         self.id = id
         self.state = state
         self.details = details
         self.reminders = reminders
-        self.source = source
+        sources = source.map { [$0] } ?? []
+        self.decisions = decisions
     }
 }
 

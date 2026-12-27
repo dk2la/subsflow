@@ -10,6 +10,7 @@ public struct UndoableChange: Hashable, Sendable {
         case confirmedCharge
         case changedReminder
         case confirmedFinding
+        case sawNotice
         case filledInReceipt
         /// A Finding or an unreadable Receipt. Its `items` are empty, because nothing tracked changed.
         case dismissed
@@ -88,18 +89,14 @@ extension Subsflow {
     }
 }
 
-/// What the owner's change did to one Subscription.
+/// What the owner's change did to one Subscription, as it is stored.
 struct SubscriptionChange: Sendable {
     let before: Subscription
     let after: Subscription
-    /// The Charges there were before.
-    let charges: Set<Charge.ID>
-
     /// Whether it affects when or how much is charged.
-    var affectsCharges: Bool {
-        before.state != after.state || before.details.price != after.details.price
-            || before.details.renewal != after.details.renewal
-    }
+    let affectsCharges: Bool
+    /// The Charges that were stored before.
+    let charges: Set<Charge.ID>
 }
 
 extension Subsflow {
@@ -121,24 +118,24 @@ extension Subsflow {
         if missing > 0, missing == items.count { throw SubscriptionError.notFound }
     }
 
-    /// Puts back the details as they were, and the state, Charges and reminders if the change affected them. Renewals that have
-    /// passed since are then accounted for as if the change had never been made.
+    /// Puts back the details as they were, and the state, Charges and reminders if the change affected them. Renewals that
+    /// have passed and Receipts that were found since are then accounted for as if the change had never been made,
+    /// because they are worked out from what is stored.
     private func takeBack(_ change: SubscriptionChange) async throws {
-        let today = today
-        let id = change.before.id
+        let (before, id) = (change.before, change.before.id)
         let unwanted = try await storage.charges().filter {
             change.affectsCharges && $0.itemID == id && !change.charges.contains($0.id)
         }
         let found = try await storage.updateSubscription(id, deletingExpected: Set(unwanted.map(\.id))) {
-            var details = change.before.details
+            var details = before.details
             if change.affectsCharges {
-                $0.state = change.before.state
+                ($0.state, $0.decisions) = (before.state, before.decisions)
             } else {
                 (details.price, details.renewal) = ($0.details.price, $0.details.renewal)
             }
             $0.details = details
-            if change.before.reminders != change.after.reminders { $0.reminders = change.before.reminders }
-            return $0.catchUp(to: today)
+            if before.reminders != change.after.reminders { $0.reminders = before.reminders }
+            return []
         }
         guard found else { throw SubscriptionError.notFound }
     }

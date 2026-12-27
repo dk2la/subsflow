@@ -13,6 +13,7 @@ public actor InMemoryStorage: Storage {
     private var connections: [ConnectedMailbox.ID: MailboxConnection] = [:]
     private var lastScans: [ConnectedMailbox.ID: Date] = [:]
     private var services: [UsageBasedService.ID: UsageBasedService] = [:]
+    private var seen: Set<Notice.ID> = []
     private var dismissed: Set<DismissedReceipt> = []
 
     public init() {}
@@ -71,6 +72,12 @@ public actor InMemoryStorage: Storage {
     public func disconnectMailbox(_ address: ConnectedMailbox.ID) { connections[address] = nil }
 
     public func saveLastScan(of address: ConnectedMailbox.ID, _ time: Date) { lastScans[address] = time }
+
+    public func seenNotices() -> Set<Notice.ID> { seen }
+
+    public func setSeen(_ isSeen: Bool, _ id: Notice.ID) {
+        if isSeen { seen.insert(id) } else { seen.remove(id) }
+    }
 
     public func dismissedReceipts() -> [DismissedReceipt] { Array(dismissed) }
 

@@ -10,7 +10,8 @@ extension Subsflow {
     /// Confirms a Receipt that the owner filled in as one for a Subscription. It counts as read from then on, so later
     /// Receipts with the same service name are matched to it.
     ///
-    /// If that service is already tracked from this Mailbox, the Receipt only adds its Charge there.
+    /// If that service is already tracked from this Mailbox, it stays as the owner has it, and the Receipt counts like any
+    /// other one for it.
     /// - Returns: the id of the tracked item.
     @discardableResult
     public func confirm(
@@ -48,36 +49,21 @@ extension Subsflow {
     ) async throws -> UUID {
         try await checkIsWaiting(unreadable)
         let receipt = Receipt(
-            mailbox: unreadable.mailbox, emailID: unreadable.emailID, date: unreadable.date, item: item)
+            mailbox: unreadable.mailbox, emailID: unreadable.emailID, date: unreadable.date, item: item, filledIn: true)
         let filledIn = ScannedEmail(
             mailbox: receipt.mailbox, emailID: receipt.emailID, outcome: .receipts([receipt]))
         let before = ScannedEmail(
             mailbox: receipt.mailbox, emailID: receipt.emailID, outcome: .unreadable(unreadable))
 
-        if let (id, chargeID) = try await trackedItem(for: receipt) {
-            let day = CalendarDay(receipt.date, in: timeZone())
-            let earlier = try await storage.charges().first { $0.id == chargeID }
-            if let price = item.price, !item.isTrial, day <= today {
-                try await storage.save(
-                    Charge(id: chargeID, itemID: id, day: day, amount: price, status: .confirmed))
-            }
-            try await storage.save(filledIn)
-            await record(UndoableChange(.filledInReceipt, [id])) { core in
-                if let earlier {
-                    try await core.storage.save(earlier)
-                } else {
-                    try await core.storage.deleteCharges([chargeID])
-                }
-                try await core.storage.save(before)
-            }
-            return id
-        }
+        let tracked = try await trackedItem(for: receipt)
         // First, so that if saving stops here, it waits as a Finding with what the owner filled in.
         try await storage.save(filledIn)
-        var finding = try await findings().first { $0.id == receipt.findingID }
-            ?? Finding(id: receipt.findingID, receipts: [])
-        // Missing if it is older than one the owner dismissed, and so older than all the others too.
-        if !finding.receipts.contains(receipt) { finding.receipts.append(receipt) }
+        if let tracked {
+            // Its Charge follows from the Receipt, so there is nothing else to take back.
+            await record(UndoableChange(.filledInReceipt, [tracked])) { try await $0.storage.save(before) }
+            return tracked
+        }
+        let finding = try await finding(receipt.findingID)
         let id = try await track(finding, receipt)
         await record(UndoableChange(.filledInReceipt, [id])) { core in
             // First, because the item may be gone already.
@@ -87,15 +73,12 @@ extension Subsflow {
         return id
     }
 
-    /// The item already tracked for the service of a Receipt, and the id of the Receipt's Charge there.
-    private func trackedItem(for receipt: Receipt) async throws -> (id: UUID, charge: Charge.ID)? {
-        let isSame = { (source: ItemSource?) in source?.findingID == receipt.findingID }
-        if let id = try await storage.subscriptions().first(where: { isSame($0.source) })?.id {
-            return (id, Charge.renewalID(of: id, on: CalendarDay(receipt.date, in: timeZone())))
+    /// The item already tracked for the service of a Receipt.
+    private func trackedItem(for receipt: Receipt) async throws -> UUID? {
+        let isSame = { (source: ItemSource) in source.findingID == receipt.findingID }
+        if let id = try await storage.subscriptions().first(where: { $0.sources.contains(where: isSame) })?.id {
+            return id
         }
-        if let id = try await storage.usageBasedServices().first(where: { isSame($0.source) })?.id {
-            return (id, Charge.usageID(of: id, in: receipt.emailID))
-        }
-        return nil
+        return try await storage.usageBasedServices().first { $0.sources.contains(where: isSame) }?.id
     }
 }

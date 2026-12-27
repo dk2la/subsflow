@@ -5,7 +5,7 @@ import SwiftData
 /// A Subscription as it is stored. Released property names and meanings must not change, because CloudKit
 /// only allows adding to them.
 @Model
-final class StoredSubscription: SyncedRecord {
+final class StoredSubscription: SyncedRecord, StoresSources {
     var id = UUID()
     var writer = ""
     var saved = Date.distantPast
@@ -29,6 +29,12 @@ final class StoredSubscription: SyncedRecord {
     /// Both empty if the owner entered it by hand.
     var sourceMailbox = ""
     var sourceFinding = ""
+    var sourceCorrection = Data()
+    var otherSources = Data()
+    /// The last day the owner decided each of these, such as `2027-01-31`.
+    var priceDecided = ""
+    var renewalDecided = ""
+    var stateDecided = ""
 
     init(id: UUID) { self.id = id }
 
@@ -42,7 +48,7 @@ final class StoredSubscription: SyncedRecord {
             let category = SubsflowCore.Category(rawValue: category),
             let state = SubscriptionState(rawValue: state)
         else { return nil }
-        return Subscription(
+        var subscription = Subscription(
             id: id,
             details: SubscriptionDetails(
                 name: name, price: Money(amount, currency),
@@ -52,7 +58,17 @@ final class StoredSubscription: SyncedRecord {
             state: state,
             reminders: ReminderChoices(
                 isOff: remindersAreOff, trialDays: trialReminderDays, renewalDays: renewalReminderDays),
-            source: ItemSource(storedMailbox: sourceMailbox, finding: sourceFinding))
+            decisions: decisions)
+        subscription.sources = sources
+        return subscription
+    }
+
+    private var decisions: OwnerDecisions {
+        let decisions = OwnerDecisions(
+            price: CalendarDay(priceDecided), renewal: CalendarDay(renewalDecided), state: CalendarDay(stateDecided))
+        // One confirmed before these were kept was last saved by something the owner did.
+        let isUnknown = decisions == OwnerDecisions() && !sourceFinding.isEmpty
+        return isUnknown ? OwnerDecisions(on: CalendarDay(saved, in: .gmt)) : decisions
     }
 
     /// An address that can't be used falls back to the known link.
@@ -81,8 +97,10 @@ final class StoredSubscription: SyncedRecord {
         remindersAreOff = subscription.reminders.isOff
         trialReminderDays = subscription.reminders.trialDays
         renewalReminderDays = subscription.reminders.renewalDays
-        sourceMailbox = subscription.source?.mailbox ?? ""
-        sourceFinding = subscription.source?.findingID ?? ""
+        sources = subscription.sources
+        priceDecided = subscription.decisions.price?.description ?? ""
+        renewalDecided = subscription.decisions.renewal?.description ?? ""
+        stateDecided = subscription.decisions.state?.description ?? ""
     }
 }
 

@@ -35,6 +35,8 @@ their suffixes change with each release. One CSS pixel is one point.
   `success`, an expected one is muted and has a Confirm button. The totals above the search field are our own
   too, and use the sidebar's existing text styles. They cover everything, whichever Category is chosen.
   Exporting is in the menu that adds things, because the list has no other general menu.
+- **Notices.** Own choice: a group of rows below the summary, and `warning` text in place of the interval and
+  Mailbox in the list, until the owner presses "Got it".
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
 - **Keyboard and selection.** Own choices: the ring around the row the keyboard is on (`primary` at 70%), the check

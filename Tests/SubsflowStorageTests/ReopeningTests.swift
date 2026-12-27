@@ -12,7 +12,7 @@ import Testing
 
     /// A new core on the same store, in a folder that doesn't exist at first.
     private func open(
-        on day: String = "2026-12-26", reader: CountingReader? = nil, connector: any MailboxConnector = NoConnector(),
+        on day: String = "2026-12-26", reader: (any ReceiptReader)? = nil, connector: any MailboxConnector = NoConnector(),
         secrets: InMemorySecrets = InMemorySecrets()
     ) throws -> Subsflow {
         let now = CalendarDay(day)!.date
@@ -177,6 +177,42 @@ import Testing
         #expect(try await open().findings().isEmpty)
     }
 
+    @Test func aMergedItemKeepsAllItsSourcesAndWhatWasDecided() async throws {
+        let sources = ["home", "work", "old"].map { ItemSource(mailbox: "\($0)@example.com", findingID: "made up|\($0)") }
+        let day = CalendarDay("2026-12-01")!
+        var subscription = SubsflowCore.Subscription(
+            details: slate, decisions: OwnerDecisions(price: day, renewal: CalendarDay("2026-12-02"), state: nil))
+        subscription.sources = sources
+        var service = UsageBasedService(details: UsageBasedServiceDetails(name: "Nimbus", category: .work))
+        service.sources = sources
+        let storage = try SwiftDataStorage(url: folder.appending(path: "Subsflow.store"))
+        try await storage.save(subscription)
+        try await storage.save(service)
+        #expect(try await open().subscriptions().matching() == [subscription])
+        #expect(try await open().usageBasedServices().matching() == [service])
+    }
+
+    /// Confirmed before the app applied later Receipts, so when the owner decided what isn't known. The store was
+    /// saved long after the first Receipt here and long before the second.
+    @Test func receiptsStoredEarlierAreAppliedToAnItemFromAnEarlierVersion() async throws {
+        let old = try open(on: "2020-01-06")
+        try await old.scan(OneEmail(id: 1), .last(days: 30))
+        let finding = try #require(try await old.findings().first)
+        var details = slate
+        details.renewal = RenewalSchedule(every: RenewalInterval(1, .month), next: CalendarDay("2090-01-05")!)
+        let item = SubsflowCore.Subscription(
+            details: details, source: ItemSource(mailbox: finding.mailbox, findingID: finding.id))
+        try await SwiftDataStorage(url: folder.appending(path: "Subsflow.store")).save(item)
+        #expect(try await open().subscriptions()[item.id]?.details == details)
+
+        try await open(on: "2090-01-06", reader: PriceReader(price: 12)).scan(OneEmail(id: 2), .last(days: 30))
+
+        let core = try open(on: "2090-01-06")
+        #expect(try await core.subscriptions()[item.id]?.details.price == Money(12, "EUR"))
+        #expect(try await core.subscriptions()[item.id]?.details.renewal.next.description == "2090-02-05")
+        #expect(try await core.charges().of(item.id).map(\.day.description) == ["2090-01-05", "2020-01-05"])
+    }
+
     @Test func aStoreThatCannotBeOpenedIsAnError() throws {
         try Data("not a folder".utf8).write(to: folder)
         #expect(throws: (any Error).self) { try open() }
@@ -185,11 +221,12 @@ import Testing
 
 struct OneEmail: Mailbox {
     var address = "owner@example.com"
+    var id = UInt64.max
 
     func headers(in range: DateInterval) -> [EmailHeader] {
         [
             EmailHeader(
-                id: GmailMessageID(.max), sender: "Streamly <billing@streamly.example>",
+                id: GmailMessageID(id), sender: "Streamly <billing@streamly.example>",
                 subject: "Your receipt from Streamly", date: range.end.addingTimeInterval(-86_400))
         ]
     }

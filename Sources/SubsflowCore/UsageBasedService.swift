@@ -6,13 +6,17 @@ public struct UsageBasedService: Hashable, Sendable, Identifiable {
     public let id: UUID
     /// What the owner can edit. Anything only the core changes belongs next to it, not in it.
     public var details: UsageBasedServiceDetails
-    /// The Finding it was confirmed from. Nil if the owner entered it by hand.
-    public var source: ItemSource?
+    /// The Findings whose Receipts are for it, starting with the one it was confirmed from. Empty if the owner entered
+    /// it by hand.
+    public var sources: [ItemSource]
+
+    /// The Finding it was confirmed from.
+    public var source: ItemSource? { sources.first }
 
     public init(id: UUID = UUID(), details: UsageBasedServiceDetails, source: ItemSource? = nil) {
         self.id = id
         self.details = details
-        self.source = source
+        sources = source.map { [$0] } ?? []
     }
 }
 

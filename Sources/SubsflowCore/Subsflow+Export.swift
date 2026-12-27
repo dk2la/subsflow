@@ -43,7 +43,7 @@ private struct ExportedItem {
         kind = "Subscription"
         name = details.name
         category = details.category.exportName
-        mailboxes = exportText(of: [subscription.source].compactMap(\.self))
+        mailboxes = exportText(of: subscription.sources)
         state = subscription.state.exportName
         price = details.price.amount.exportText
         currency = details.price.currency
@@ -58,7 +58,7 @@ private struct ExportedItem {
         kind = "Usage-based Service"
         name = service.details.name
         category = service.details.category.exportName
-        mailboxes = exportText(of: [service.source].compactMap(\.self))
+        mailboxes = exportText(of: service.sources)
     }
 
     static let header = [

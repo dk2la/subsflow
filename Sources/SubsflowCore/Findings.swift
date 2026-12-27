@@ -7,6 +7,8 @@ public struct Receipt: Hashable, Sendable, Codable {
     public var emailID: GmailMessageID
     public var date: Date
     public var item: ReceiptItem
+    /// Set if the owner filled it in because it couldn't be read. Nil in all others.
+    var filledIn: Bool?
 
     /// Opens the original email in Gmail.
     public var link: URL { emailID.link(in: mailbox) }

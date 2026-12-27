@@ -45,7 +45,8 @@ extension Subsflow {
     }
 
     /// What was learned from emails, without the Receipts the owner dismissed. Older Receipts than a dismissed one of
-    /// the same Finding are left out too: a service that was dismissed comes back only with a newer Receipt.
+    /// the same Finding are left out too: a service that was dismissed comes back only with a newer Receipt, or with
+    /// one the owner filled in.
     func undismissedEmails() async throws -> [ScannedEmail] {
         let dismissed = Set(try await storage.dismissedReceipts())
         func isDismissed(_ email: ScannedEmail, _ findingID: Finding.ID?) -> Bool {
@@ -66,7 +67,8 @@ extension Subsflow {
             var email = email
             email.outcome = .receipts(
                 receipts.filter {
-                    !isDismissed(email, $0.findingID) && $0.date >= newest[$0.findingID] ?? .distantPast
+                    !isDismissed(email, $0.findingID)
+                        && ($0.filledIn == true || $0.date >= newest[$0.findingID] ?? .distantPast)
                 })
             return email
         }

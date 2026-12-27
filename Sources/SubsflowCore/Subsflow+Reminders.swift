@@ -8,8 +8,8 @@ extension Subsflow {
         let (now, timeZone) = (now(), timeZone())
         let today = CalendarDay(now, in: timeZone)
         let end = today.adding(months: 12, dayOfMonth: today.day)
-        let reminders = try await caughtUp().subscriptions
-            .flatMap { $0.upcomingReminders(after: now, in: timeZone, until: end) }
+        let reminders = try await reconciled().subscriptions
+            .flatMap { $0.subscription.upcomingReminders(after: now, in: timeZone, until: end) }
             .sorted { ($0.day, $0.eventDay, $0.id) < ($1.day, $1.eventDay, $1.id) }
         return Array(reminders.prefix(limit))
     }

@@ -28,6 +28,21 @@ import Testing
         #expect(await owner.core.readingSettings().reader == .onDevice, "Later Scans stay on the device")
     }
 
+    @Test func aReceiptForAConfirmedItemUpdatesItWithoutAnotherReview() async throws {
+        let owner = try await OpenRouterOwner([thaiReceipt, message(2, "ใบเสร็จอีกใบ", daysAgo: 29)])
+        try await owner.scan()
+        try await owner.setUpOpenRouter()
+        try await owner.core.readWithOpenRouter(GmailMessageID(2), in: address)
+        let finding = try #require(try await owner.core.findings().first)
+        let tracked = try await owner.core.confirm(finding.id, as: .streamly(next: "2027-01-25"))
+        #expect(try await owner.core.charges().of(tracked.id).count == 1)
+
+        try await owner.core.readWithOpenRouter(id, in: address)
+
+        #expect(try await owner.core.charges().of(tracked.id).map(\.day) == [.on("2026-12-25"), .on("2026-11-27")])
+        #expect(try await owner.core.findings().isEmpty)
+    }
+
     @Test func aReceiptForNothingOngoingLeavesTheList() async throws {
         let lamp = ReceiptItem(service: "Lamp Shop", kind: .oneTime, price: Money(40, "USD"))
         let owner = try await OpenRouterOwner(openRouter: FakeReader(.items([lamp])))

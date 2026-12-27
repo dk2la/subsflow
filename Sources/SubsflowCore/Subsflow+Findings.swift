@@ -52,9 +52,8 @@ extension Subsflow {
         FindingDetails(finding, today: today, timeZone: timeZone())
     }
 
-    /// Starts tracking a Finding as a Subscription, whatever kind it was read as, with a confirmed Charge for each of
-    /// its Receipts. The newest one's has the price in `details`, because the owner has checked it. A Trial has no
-    /// Charges yet.
+    /// Starts tracking a Finding as a Subscription, whatever kind it was read as. Its Receipts become confirmed Charges.
+    /// The newest one's has the price in `details`, because the owner has checked it. A Trial has no Charges yet.
     @discardableResult
     public func confirm(
         _ id: Finding.ID, as details: SubscriptionDetails, state: SubscriptionState = .active
@@ -72,22 +71,23 @@ extension Subsflow {
     func track(
         _ finding: Finding, as details: SubscriptionDetails, state: SubscriptionState, correcting corrected: Receipt
     ) async throws -> Subscription {
+        let details = try details.checked(today: today)
+        let suggested = self.details(of: finding)
+        // What the owner left as it was is only as recent as the Receipts that say so.
+        let latest = min(CalendarDay(finding.latest.date, in: .gmt), decisionDay)
         let subscription = Subscription(
-            id: finding.itemID(as: .subscription), details: try details.checked(today: today), state: state,
-            source: finding.source)
-        let charges = state == .trial
-            ? []
-            : charges(of: finding, for: subscription.id, correcting: corrected, to: details.price) { _, _, day in
-                Charge.renewalID(of: subscription.id, on: day)
-            }
-        for charge in charges { try await storage.save(charge) }
-        // Last, because this is what removes the Finding. If saving stops before, it can be confirmed again.
+            id: finding.itemID(as: .subscription), details: details, state: state,
+            source: finding.source(correcting: corrected, to: details.price, isTrial: state == .trial),
+            decisions: OwnerDecisions(
+                price: details.price == suggested.price ? latest : decisionDay,
+                renewal: details.renewal == suggested.renewal ? latest : decisionDay,
+                state: state == suggested.state ? latest : decisionDay))
         try await storage.save(subscription)
         return subscription
     }
 
-    /// Starts tracking a Finding as a Usage-based Service, whatever kind it was read as, with a confirmed Charge for
-    /// each of its Receipts.
+    /// Starts tracking a Finding as a Usage-based Service, whatever kind it was read as. Its Receipts become confirmed
+    /// Charges.
     /// - Parameter amount: what the newest Receipt is for, if the owner corrected it or filled it in.
     @discardableResult
     public func confirm(
@@ -107,11 +107,8 @@ extension Subsflow {
     ) async throws -> UsageBasedService {
         if let amount, !(amount.amount > 0) { throw ChargeError.invalid([.amount]) }
         let service = UsageBasedService(
-            id: finding.itemID(as: .usageBased), details: try details.checked(), source: finding.source)
-        let charges = charges(of: finding, for: service.id, correcting: corrected, to: amount) { email, line, _ in
-            Charge.usageID(of: service.id, in: email, line: line)
-        }
-        for charge in charges { try await storage.save(charge) }
+            id: finding.itemID(as: .usageBased), details: try details.checked(),
+            source: finding.source(correcting: corrected, to: amount))
         try await storage.save(service)
         return service
     }
@@ -121,30 +118,6 @@ extension Subsflow {
             throw FindingError.notFound
         }
         return finding
-    }
-
-    /// The Charges its Receipts confirm, oldest first, so that of two with one id the newest stays. A Trial has
-    /// none: its price is what it will cost later.
-    /// - Parameters:
-    ///   - corrected: the Receipt that `price` is for, if there is one. The others keep what was read.
-    ///   - id: from the email, the position among its Receipts in this Finding, and the day.
-    private func charges(
-        of finding: Finding, for itemID: UUID, correcting corrected: Receipt, to price: Money?,
-        id: (GmailMessageID, Int, CalendarDay) -> Charge.ID
-    ) -> [Charge] {
-        var receipts = finding.receipts
-        if let price, let index = receipts.firstIndex(of: corrected) { receipts[index].item.price = price }
-        var lines: [GmailMessageID: Int] = [:]
-        return receipts.compactMap { receipt -> Charge? in
-            let line = lines[receipt.emailID, default: 0]
-            lines[receipt.emailID] = line + 1
-            let day = CalendarDay(receipt.date, in: timeZone())
-            guard let price = receipt.item.price, price.amount > 0, !receipt.item.isTrial, day <= today else {
-                return nil
-            }
-            return Charge(
-                id: id(receipt.emailID, line, day), itemID: itemID, day: day, amount: price, status: .confirmed)
-        }.reversed()
     }
 }
 

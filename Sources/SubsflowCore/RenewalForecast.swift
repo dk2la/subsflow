@@ -29,10 +29,8 @@ public struct RenewalForecast: Hashable, Sendable {
     }
 
     private func renewals(on day: CalendarDay, limit: Int) -> [UpcomingRenewal] {
-        let caughtUp = subscriptions.map { subscription in
-            var subscription = subscription
-            _ = subscription.catchUp(to: day)
-            return subscription
+        let caughtUp = subscriptions.map {
+            Reconciliation($0, receipts: [], saved: [], today: day, timeZone: .gmt).subscription
         }
         return SubscriptionList(caughtUp).matching().prefix(limit).map(UpcomingRenewal.init)
     }

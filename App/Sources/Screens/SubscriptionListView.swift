@@ -154,7 +154,8 @@ struct SubscriptionListView: View {
         LazyVStack(spacing: 1) {
             ForEach(subscriptions) { subscription in
                 SubscriptionRow(
-                    subscription: subscription, today: library.today, isCurrent: workspace.opened == subscription.id,
+                    subscription: subscription, notice: library.notices(of: subscription.id).first,
+                    today: library.today, isCurrent: workspace.opened == subscription.id,
                     isFocused: workspace.highlighted == subscription.id,
                     isSelected: selected.contains(subscription.id)
                 ) { workspace.open(subscription.id) }
