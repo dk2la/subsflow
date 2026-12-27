@@ -34,6 +34,9 @@ struct SubscriptionDetailView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     summary
                     detailRows
+                    SubscriptionReminderRows(subscription: subscription) { timing in
+                        attempt { try await library.setReminder(of: subscription.id, to: timing) }
+                    }
                     ChargeRows(charges: library.charges.of(subscription.id)) { id in
                         attempt { try await library.confirmCharge(id) }
                     }

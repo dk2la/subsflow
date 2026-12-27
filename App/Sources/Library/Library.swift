@@ -12,12 +12,15 @@ final class Library {
     private(set) var today: CalendarDay
     /// Why the data couldn't be loaded.
     private(set) var problem: String?
+    /// This device's reminders, which follow every change made here.
+    let reminders: Reminders
     /// Whether changes reach the owner's other devices.
     var syncStatus = SyncStatus.off(.notSetUp)
     private(set) var core: Subsflow
 
-    init(core: Subsflow) {
+    init(core: Subsflow, reminders: Reminders) {
         self.core = core
+        self.reminders = reminders
         today = core.today
     }
 
@@ -37,6 +40,8 @@ final class Library {
         } catch {
             problem = error.localizedDescription
         }
+        // Not awaited, because it may wait for the owner to allow notifications.
+        Task { await reminders.refresh(from: core) }
     }
 
     func add(_ details: SubscriptionDetails, state: SubscriptionState) async throws -> Subscription.ID {
@@ -52,6 +57,11 @@ final class Library {
 
     func changeState(of id: Subscription.ID, to state: SubscriptionState) async throws {
         try await core.changeState(of: id, to: state)
+        await reload()
+    }
+
+    func setReminder(of id: Subscription.ID, to timing: ReminderTiming) async throws {
+        try await core.setReminder(of: id, to: timing)
         await reload()
     }
 

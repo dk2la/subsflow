@@ -10,6 +10,9 @@ final class OwnerData {
     private(set) var library: Result<Library, any Error>?
     private var isOpening = false
     private var refreshing: Task<Void, Never>?
+    private let reminders: Reminders
+
+    init(reminders: Reminders) { self.reminders = reminders }
 
     /// Opens the data once, however many windows ask for it.
     func open() async {
@@ -19,10 +22,10 @@ final class OwnerData {
         // For trying the app without touching the owner's data: `memory`, or the path of another store.
         switch ProcessInfo.processInfo.environment["SUBSFLOW_STORE"] {
         case "memory":
-            library = .success(Library(core: Self.core(on: InMemoryStorage())))
+            library = .success(Library(core: Self.core(on: InMemoryStorage()), reminders: reminders))
             return
         case let path?:
-            library = Result { Library(core: try core(at: URL(filePath: path))) }
+            library = Result { Library(core: try core(at: URL(filePath: path)), reminders: reminders) }
             return
         case nil: break
         }
@@ -30,7 +33,7 @@ final class OwnerData {
         let folder = URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "Subsflow")
         let url = folder.appending(path: "Subsflow.store")
         guard let sync = ICloudSync.ofThisBuild else {
-            library = Result { Library(core: try core(at: url)) }
+            library = Result { Library(core: try core(at: url), reminders: reminders) }
             return
         }
         await open(url, syncingWith: sync)
@@ -43,7 +46,7 @@ final class OwnerData {
         var isSyncing = await sync.account().allowsSyncing
         let library: Library
         do {
-            library = Library(core: try core(at: url, sync: isSyncing ? sync : nil))
+            library = Library(core: try core(at: url, sync: isSyncing ? sync : nil), reminders: reminders)
         } catch {
             self.library = .failure(error)
             return

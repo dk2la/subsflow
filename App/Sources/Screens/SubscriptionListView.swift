@@ -6,6 +6,7 @@ struct SubscriptionListView: View {
     /// The id of a Subscription or a Usage-based Service.
     @Binding var selection: UUID?
     @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
     @State private var query = SubscriptionQuery()
     @State private var adding: Adding?
 
@@ -19,6 +20,9 @@ struct SubscriptionListView: View {
                     .kerning(-0.35)
                     .foregroundStyle(ThemeColor.sidebarForeground)
                 Spacer(minLength: 0)
+                Button { navigation.page = .settings } label: { Icon(.settings) }
+                    .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                    .accessibilityLabel("Settings")
                 ThemeMenu(entries: addEntries) { Icon(.plus) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                     .accessibilityLabel("Add")

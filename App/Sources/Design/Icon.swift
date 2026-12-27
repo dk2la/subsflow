@@ -15,6 +15,7 @@ enum IconName: String {
     case pencil
     case plus
     case search
+    case settings
     case sort = "arrow-up-down"
     case sparkles
 }
