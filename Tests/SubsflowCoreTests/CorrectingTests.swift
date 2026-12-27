@@ -97,6 +97,13 @@ import Testing
         #expect(try await history(core, added.id) == ["2026-12-25 12 EUR confirmed"])
     }
 
+    /// Each amount is a different one, unlike the price of a Subscription.
+    @Test func anOlderAmountIsNotSuggestedForAUsageBasedService() async throws {
+        let core = core(["Newer": usage(price: nil), "Older": usage()])
+        try await scan(core, message(1, "Newer"), message(2, "Older", daysAgo: 31))
+        #expect(core.details(of: try #require(try await core.findings().first)).price == nil)
+    }
+
     // MARK: Filling in an unreadable Receipt
 
     private func unreadable(_ core: Subsflow) async throws -> UnreadableReceipt {

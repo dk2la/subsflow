@@ -69,7 +69,7 @@ struct SubscriptionDraft {
     /// - Parameter kind: what it was read as.
     init(confirming suggested: FindingDetails, kind: ReceiptItem.Kind, today: CalendarDay) {
         name = suggested.name
-        amount = suggested.price.map { Self.text($0.amount) } ?? ""
+        amount = suggested.price.flatMap { $0.amount > 0 ? Self.text($0.amount) : nil } ?? ""
         currency = suggested.price?.currency ?? ""
         intervalCount = suggested.interval.map { String($0.count) } ?? ""
         intervalUnit = suggested.interval?.unit ?? .month
@@ -102,7 +102,7 @@ struct SubscriptionDraft {
         return details.problems(today: today, replacing: original).isEmpty ? details : nil
     }
 
-    /// The same for a Usage-based Service. The amount may be left empty if the Receipts don't give one.
+    /// The same for a Usage-based Service. The amount may be left empty if the newest Receipt shows none.
     var usageDetails: (details: UsageBasedServiceDetails, amount: Money?)? {
         let details = UsageBasedServiceDetails(name: name, category: category)
         guard details.problems.isEmpty else { return nil }
@@ -125,7 +125,7 @@ struct SubscriptionDraft {
 
     /// Whether the Receipts were read. Otherwise everything is filled in by hand, and no detail is marked as missing.
     private var wasRead: Bool { suggested.map { !$0.name.isEmpty } ?? false }
-    private var isAmountOptional: Bool { wasRead && suggested?.price == nil }
+    private var isAmountOptional: Bool { wasRead && (suggested?.price?.amount ?? 0) <= 0 }
     var isRenewalMissing: Bool { needsNextRenewal && wasRead }
 
     /// Starts from the day the Receipts point to at the entered interval, or else from today.

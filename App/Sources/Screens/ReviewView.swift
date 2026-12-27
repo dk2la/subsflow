@@ -112,7 +112,11 @@ private struct ReviewRow: View {
     @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
-        HStack(spacing: 8) {
+        // The text needs the whole width of a phone, so the controls go below it there.
+        let layout =
+            isCompact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .textStyle(.small, .medium)
@@ -128,8 +132,18 @@ private struct ReviewRow: View {
                     .foregroundStyle(ThemeColor.mutedForeground)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
+            controls
+                .frame(maxWidth: isCompact ? .infinity : nil, alignment: .trailing)
+        }
+        .padding(.horizontal, isCompact ? 12 : 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: 52)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 8) {
             Button { openURL(link) } label: { Icon(.externalLink) }
                 .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                 .accessibilityLabel("Open the original email of \(title)")
@@ -142,8 +156,5 @@ private struct ReviewRow: View {
                 .buttonStyle(.theme(.outline, size: .small))
                 .accessibilityLabel("\(confirmTitle) \(title)")
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 8)
-        .frame(minHeight: 52)
     }
 }

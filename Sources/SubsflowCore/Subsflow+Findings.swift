@@ -4,7 +4,7 @@ import Foundation
 /// are nil.
 public struct FindingDetails: Hashable, Sendable {
     public let name: String
-    /// For a Trial, the regular price it converts to.
+    /// For a Trial, the regular price it converts to. For a Usage-based Service, the amount of the newest Receipt.
     public let price: Money?
     public let interval: RenewalInterval?
     /// `trial` or `active`.
@@ -17,7 +17,7 @@ public struct FindingDetails: Hashable, Sendable {
         // Newest first, so a detail that the newest Receipt leaves out comes from the one before.
         let items = finding.receipts.map(\.item)
         name = finding.service
-        price = items.lazy.compactMap(\.price).first
+        price = finding.kind == .usageBased ? finding.latest.item.price : items.lazy.compactMap(\.price).first
         interval = items.lazy.compactMap(\.renewal).first
         state = finding.latest.item.isTrial ? .trial : .active
         day = CalendarDay(finding.latest.date, in: timeZone)
