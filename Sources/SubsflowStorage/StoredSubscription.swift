@@ -22,6 +22,10 @@ final class StoredSubscription: SyncedRecord {
     var state = SubscriptionState.active.rawValue
     /// Nil for the known link, empty if the owner removed it, and otherwise the address the owner entered.
     var cancellationLink: String?
+    var remindersAreOff = false
+    /// Nil for the standard number of days, as is the next one.
+    var trialReminderDays: Int?
+    var renewalReminderDays: Int?
 
     init(id: UUID) { self.id = id }
 
@@ -42,7 +46,9 @@ final class StoredSubscription: SyncedRecord {
                 renewal: RenewalSchedule(
                     every: RenewalInterval(intervalCount, unit), next: next, dayOfMonth: renewalDayOfMonth),
                 category: category, cancellationLink: storedCancellationLink),
-            state: state)
+            state: state,
+            reminders: ReminderChoices(
+                isOff: remindersAreOff, trialDays: trialReminderDays, renewalDays: renewalReminderDays))
     }
 
     /// An address that can't be used falls back to the known link.
@@ -68,6 +74,9 @@ final class StoredSubscription: SyncedRecord {
             case .removed: ""
             case .own(let link): link.text
             }
+        remindersAreOff = subscription.reminders.isOff
+        trialReminderDays = subscription.reminders.trialDays
+        renewalReminderDays = subscription.reminders.renewalDays
     }
 }
 

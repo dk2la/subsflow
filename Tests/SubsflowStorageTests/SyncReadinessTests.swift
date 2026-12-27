@@ -36,7 +36,8 @@ import Testing
             properties == [
                 "StoredSubscription": sync.union([
                     "id", "name", "amount", "currency", "intervalCount", "intervalUnit", "nextRenewal",
-                    "renewalDayOfMonth", "category", "state", "cancellationLink",
+                    "renewalDayOfMonth", "category", "state", "remindersAreOff", "trialReminderDays",
+                    "renewalReminderDays", "cancellationLink",
                 ]),
                 "StoredUsageBasedService": sync.union(["id", "name", "category"]),
                 "StoredCharge": sync.union(["id", "itemID", "day", "amount", "currency", "status"]),

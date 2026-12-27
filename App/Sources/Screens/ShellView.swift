@@ -5,8 +5,7 @@ import SwiftUI
 struct ShellView: View {
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var scenePhase
-    /// The id of a Subscription or a Usage-based Service.
-    @State private var selection: UUID?
+    @Environment(Navigation.self) private var navigation
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
 
@@ -40,13 +39,16 @@ struct ShellView: View {
     }
 
     private var twoColumns: some View {
-        HStack(spacing: 0) {
-            SubscriptionListView(selection: $selection)
+        @Bindable var navigation = navigation
+        return HStack(spacing: 0) {
+            SubscriptionListView(selection: $navigation.itemID)
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
-            if hasSelection {
-                detail(back: nil).id(selection)
+            if navigation.page == .settings {
+                SettingsView(back: nil)
+            } else if hasSelection {
+                detail(back: nil).id(navigation.itemID)
             } else {
                 Text("Select a Subscription or Usage-based Service")
                     .textStyle(.small)
@@ -57,23 +59,34 @@ struct ShellView: View {
     }
 
     private var oneColumn: some View {
-        ZStack {
-            SubscriptionListView(selection: $selection)
-                .accessibilityHidden(hasSelection)
-            if hasSelection {
-                detail(back: { selection = nil })
-                    .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
-                    .transition(.move(edge: .trailing))
-                    .simultaneousGesture(swipeBack)
+        @Bindable var navigation = navigation
+        return ZStack {
+            SubscriptionListView(selection: $navigation.itemID)
+                .accessibilityHidden(navigation.page == .settings || hasSelection)
+            if navigation.page == .settings {
+                pushed(SettingsView(back: back))
+            } else if hasSelection {
+                // The id keeps an open dialog from carrying over to another item.
+                pushed(detail(back: back)).id(navigation.itemID)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: selection)
+        .animation(.easeOut(duration: 0.2), value: navigation.page)
     }
+
+    /// A page on top of the list.
+    private func pushed(_ page: some View) -> some View {
+        page
+            .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
+            .transition(.move(edge: .trailing))
+            .simultaneousGesture(swipeBack)
+    }
+
+    private func back() { navigation.page = nil }
 
     /// Stands in for the system's back gesture, which needs a navigation bar this design doesn't have.
     private var swipeBack: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { drag in
-            if drag.startLocation.x < 24, drag.translation.width > 80 { selection = nil }
+            if drag.startLocation.x < 24, drag.translation.width > 80 { back() }
         }
     }
 
@@ -88,11 +101,11 @@ struct ShellView: View {
     private var hasSelection: Bool { subscription != nil || service != nil }
 
     private var subscription: Subscription? {
-        selection.flatMap { library.subscriptions[$0] }
+        navigation.itemID.flatMap { library.subscriptions[$0] }
     }
 
     private var service: UsageBasedService? {
-        selection.flatMap { library.usageBasedServices[$0] }
+        navigation.itemID.flatMap { library.usageBasedServices[$0] }
     }
 }
 

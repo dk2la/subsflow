@@ -8,11 +8,16 @@ public struct Subscription: Hashable, Sendable, Identifiable {
     /// an edit never overwrites it.
     public var details: SubscriptionDetails
     public var state: SubscriptionState
+    public var reminders: ReminderChoices
 
-    public init(id: UUID = UUID(), details: SubscriptionDetails, state: SubscriptionState = .active) {
+    public init(
+        id: UUID = UUID(), details: SubscriptionDetails, state: SubscriptionState = .active,
+        reminders: ReminderChoices = ReminderChoices()
+    ) {
         self.id = id
         self.state = state
         self.details = details
+        self.reminders = reminders
     }
 }
 
