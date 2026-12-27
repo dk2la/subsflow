@@ -23,4 +23,10 @@ public struct ScannedEmail: Hashable, Sendable, Codable {
     public var mailbox: String
     public var emailID: GmailMessageID
     public var outcome: Outcome
+
+    public init(mailbox: String, emailID: GmailMessageID, outcome: Outcome) {
+        self.mailbox = mailbox
+        self.emailID = emailID
+        self.outcome = outcome
+    }
 }

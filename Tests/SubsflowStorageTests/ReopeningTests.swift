@@ -1,0 +1,101 @@
+import Foundation
+import SubsflowCore
+import SubsflowStorage
+import Testing
+
+/// What the core still knows after the app was closed and opened again.
+@Suite final class ReopeningTests {
+    private let folder = URL.temporaryDirectory.appending(path: "subsflow-tests-\(UUID().uuidString)")
+    private let reader = CountingReader()
+
+    deinit { try? FileManager.default.removeItem(at: folder) }
+
+    /// A new core on the same store, in a folder that doesn't exist at first.
+    private func open() throws -> Subsflow {
+        Subsflow(reader: reader, storage: try SwiftDataStorage(url: folder.appending(path: "Subsflow.store")))
+    }
+
+    private let slate = SubscriptionDetails(
+        name: "Slate Boards", price: Money(Decimal(string: "1234567.89")!, "USD"),
+        renewal: RenewalSchedule(every: RenewalInterval(6, .week), next: CalendarDay("2027-03-01")!),
+        category: .aiTools)
+
+    @Test func anAddedSubscriptionIsStillThere() async throws {
+        let added = try await open().add(slate)
+
+        #expect(try await open().subscriptions().matching() == [added])
+        #expect(added.details == slate)
+    }
+
+    @Test func anEditIsStillThere() async throws {
+        let core = try open()
+        let first = try await core.add(slate)
+        let second = try await core.add(slate)
+        var details = slate
+        details.name = "Rent"
+        details.price = Money(Decimal(string: "0.1")!, "EUR")
+        details.renewal = RenewalSchedule(every: RenewalInterval(1, .month), next: CalendarDay("2027-01-31")!)
+        details.category = .home
+
+        try await core.edit(first.id, details)
+
+        let list = try await open().subscriptions()
+        #expect(list.count(in: nil) == 2)
+        #expect(list[first.id]?.details == details)
+        #expect(list[second.id] == second)
+    }
+
+    @Test func aRenewalMovedToAShorterMonthStillReturnsToThe31st() async throws {
+        var details = slate
+        details.renewal = RenewalSchedule(every: RenewalInterval(1, .month), next: CalendarDay("2027-01-31")!)
+        details.renewal.advance()
+        let added = try await open().add(details)
+
+        var reopened = try #require(try await open().subscriptions()[added.id]).details.renewal
+        #expect(reopened.next.description == "2027-02-28")
+        reopened.advance()
+        #expect(reopened.next.description == "2027-03-31")
+    }
+
+    @Test func aScannedEmailIsNotReadAgain() async throws {
+        try await open().scan(OneEmail(), .last(days: 30))
+        let findings = try await open().findings()
+        #expect(findings.map(\.service) == ["Streamly"])
+
+        let report = try await open().scan(OneEmail(), .last(days: 30))
+
+        #expect(report.alreadyScanned == 1)
+        #expect(await reader.reads == 1)
+        #expect(try await open().findings() == findings)
+    }
+
+    @Test func aStoreThatCannotBeOpenedIsAnError() throws {
+        try Data("not a folder".utf8).write(to: folder)
+        #expect(throws: (any Error).self) { try open() }
+    }
+}
+
+private struct OneEmail: Mailbox {
+    let address = "owner@example.com"
+
+    func headers(in range: DateInterval) -> [EmailHeader] {
+        [
+            EmailHeader(
+                id: GmailMessageID(.max), sender: "Streamly <billing@streamly.example>",
+                subject: "Your receipt from Streamly", date: range.end.addingTimeInterval(-86_400))
+        ]
+    }
+
+    func text(of id: GmailMessageID) -> String? { "You paid €9.99" }
+}
+
+private actor CountingReader: ReceiptReader {
+    private(set) var reads = 0
+
+    func checkReady() {}
+
+    func read(_ email: Email) -> ReadingResult {
+        reads += 1
+        return .items([ReceiptItem(service: "Streamly", kind: .subscription, price: Money(9.99, "EUR"))])
+    }
+}
