@@ -50,15 +50,14 @@ public protocol MailboxStorage: Sendable {
     /// Every connected Mailbox, in any order.
     func mailboxes() async throws -> [ConnectedMailbox]
 
-    /// Saves a Mailbox, replacing any earlier one with the same address.
-    func save(_ mailbox: ConnectedMailbox) async throws
+    /// Adds a Mailbox, or changes the connection of one that is there.
+    func connectMailbox(_ address: ConnectedMailbox.ID, through connection: MailboxConnection) async throws
 
-    /// Changes a Mailbox in one step. False if it is no longer there.
-    func updateMailbox(
-        _ address: ConnectedMailbox.ID, _ change: @Sendable (inout ConnectedMailbox) -> Void
-    ) async throws -> Bool
+    /// Its last Scan is kept, in case it is connected again.
+    func disconnectMailbox(_ address: ConnectedMailbox.ID) async throws
 
-    func removeMailbox(_ address: ConnectedMailbox.ID) async throws
+    /// Doesn't connect a Mailbox that was disconnected in the meantime.
+    func saveLastScan(of address: ConnectedMailbox.ID, _ time: Date) async throws
 }
 
 public enum GmailAddress {

@@ -8,7 +8,7 @@ A personal iPhone and Mac app that finds subscriptions in Gmail receipts and kee
 - One list of all subscriptions, each showing the mailbox it was found in.
 - Sorted by next renewal, soonest first. Can also be sorted by price or name.
 - Category filters: Entertainment, Work, AI Tools, Home. Categories are suggested automatically and can be edited.
-- Monthly and yearly totals of Active subscriptions and Trials, one per currency. A Trial counts at its regular price. Yearly prices are divided by 12 for the monthly total.
+- Monthly and yearly totals of Active subscriptions and Trials, one per currency. A Trial counts at its regular price. Yearly prices are divided by 12 for the monthly total. Other intervals are converted in the same way, with 52 weeks or 365 days in a year. Sorting by price compares the monthly cost.
 - Usage-based services are shown separately, with what was actually spent that month.
 - Subscriptions can also be added by hand.
 

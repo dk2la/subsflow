@@ -33,7 +33,6 @@ struct SubscriptionRow: View {
                 Text(source.mailbox)
                     .textStyle(.extraSmall)
                     .foregroundStyle(ThemeColor.sidebarMutedForeground)
-                    .truncationMode(.middle)
             }
             Spacer(minLength: 0)
             Text(details.price.text)

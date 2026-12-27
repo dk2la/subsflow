@@ -2,62 +2,67 @@ import Foundation
 import SubsflowCore
 import SwiftData
 
-/// A connected Mailbox as it is stored, without its password or key. Released property names and meanings must
-/// not change, because CloudKit only allows adding to them.
+/// A Mailbox the owner connected, as it is stored, without its password or key. Released property names and meanings
+/// must not change, because CloudKit only allows adding to them.
 @Model
-final class StoredMailbox {
+final class StoredMailbox: SyncedRecord {
     var address = ""
-    /// When it was last saved. The latest of several records for one Mailbox wins.
+    var writer = ""
     var saved = Date.distantPast
+    var removed = false
     var connection = ""
-    var lastScan: Date?
 
     init(address: String) { self.address = address }
 
-    /// Nil if the record can't be understood, such as one saved by a newer version of the app.
-    var mailbox: ConnectedMailbox? {
-        MailboxConnection(rawValue: connection).map {
-            ConnectedMailbox(address: address, connection: $0, lastScan: lastScan)
-        }
-    }
+    var key: String { address }
+}
+
+/// When a Mailbox was last Scanned. Apart from `StoredMailbox`, so that a Scan on one device never undoes what the
+/// owner did with the Mailbox on another.
+@Model
+final class StoredLastScan: SyncedRecord {
+    var address = ""
+    var writer = ""
+    var saved = Date.distantPast
+    var removed = false
+    var time = Date.distantPast
+
+    init(address: String) { self.address = address }
+
+    var key: String { address }
 }
 
 extension SwiftDataStorage {
+    /// Leaves out those that can't be understood, such as ones connected by a newer version of the app.
     public func mailboxes() throws -> [ConnectedMailbox] {
-        let newestFirst = FetchDescriptor<StoredMailbox>(sortBy: [SortDescriptor(\.saved, order: .reverse)])
-        var seen = Set<String>()
-        return try modelContext.fetch(newestFirst).filter { seen.insert($0.address).inserted }.compactMap(\.mailbox)
-    }
-
-    public func save(_ mailbox: ConnectedMailbox) throws {
-        try write {
-            let records = try records(ofMailbox: mailbox.address)
-            let record = records.first ?? StoredMailbox(address: mailbox.address)
-            if records.isEmpty { modelContext.insert(record) }
-            record.saved = Date()
-            record.connection = mailbox.connection.rawValue
-            record.lastScan = mailbox.lastScan
-            records.dropFirst().forEach(modelContext.delete)
+        let scans = Dictionary(uniqueKeysWithValues: try current(StoredLastScan.self).map { ($0.address, $0.time) })
+        return try current(StoredMailbox.self).compactMap { record in
+            MailboxConnection(rawValue: record.connection).map {
+                ConnectedMailbox(address: record.address, connection: $0, lastScan: scans[record.address])
+            }
         }
     }
 
-    public func updateMailbox(
-        _ address: ConnectedMailbox.ID, _ change: @Sendable (inout ConnectedMailbox) -> Void
-    ) throws -> Bool {
-        guard var mailbox = try records(ofMailbox: address).first?.mailbox else { return false }
-        change(&mailbox)
-        try save(mailbox)
-        return true
+    public func connectMailbox(_ address: ConnectedMailbox.ID, through connection: MailboxConnection) throws {
+        try write {
+            try put(among: records(ofMailbox: address), new: StoredMailbox(address: address)) {
+                $0.connection = connection.rawValue
+            }
+        }
     }
 
-    public func removeMailbox(_ address: ConnectedMailbox.ID) throws {
-        try write { try records(ofMailbox: address).forEach(modelContext.delete) }
+    public func disconnectMailbox(_ address: ConnectedMailbox.ID) throws {
+        let records = try records(ofMailbox: address)
+        guard records.current != nil else { return }
+        try write { try put(among: records, new: StoredMailbox(address: address)) { $0.removed = true } }
     }
 
-    /// Newest first.
+    public func saveLastScan(of address: ConnectedMailbox.ID, _ time: Date) throws {
+        let records: [StoredLastScan] = try records(#Predicate { $0.address == address })
+        try write { try put(among: records, new: StoredLastScan(address: address)) { $0.time = time } }
+    }
+
     private func records(ofMailbox address: String) throws -> [StoredMailbox] {
-        try modelContext.fetch(
-            FetchDescriptor(
-                predicate: #Predicate { $0.address == address }, sortBy: [SortDescriptor(\.saved, order: .reverse)]))
+        try records(#Predicate { $0.address == address })
     }
 }

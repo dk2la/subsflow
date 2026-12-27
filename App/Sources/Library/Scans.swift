@@ -24,9 +24,12 @@ final class Scans {
     @ObservationIgnored var changed: () async -> Void = {}
     @ObservationIgnored private var tasks: [ConnectedMailbox.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastTask: Task<Void, Never>?
-    private let core: Subsflow
+    @ObservationIgnored private var core: Subsflow
 
     init(core: Subsflow) { self.core = core }
+
+    /// Goes on with another core on the same data.
+    func use(_ core: Subsflow) { self.core = core }
 
     /// How many Findings and unreadable Receipts wait for the owner.
     var reviewCount: Int { findings.count + unreadable.count }

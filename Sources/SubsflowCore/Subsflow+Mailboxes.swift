@@ -25,8 +25,7 @@ extension Subsflow {
 
         // The password goes first: a Mailbox without one would look connected but not work.
         try await secrets.save(appPassword, for: mailbox.connection.secretKey(for: mailbox.address))
-        let isKnown = try await storage.updateMailbox(mailbox.address) { $0.connection = .appPassword }
-        if !isKnown { try await storage.save(mailbox) }
+        try await storage.connectMailbox(mailbox.address, through: mailbox.connection)
         return mailbox
     }
 
@@ -34,7 +33,7 @@ extension Subsflow {
     public func disconnect(_ address: ConnectedMailbox.ID) async throws {
         guard let mailbox = try await storage.mailboxes().first(where: { $0.address == address }) else { return }
         try await secrets.remove(mailbox.connection.secretKey(for: address))
-        try await storage.removeMailbox(address)
+        try await storage.disconnectMailbox(address)
     }
 
     /// Throws `ReceiptReaderError` if Receipts can't be read now, which would stop any Scan.
@@ -62,10 +61,11 @@ extension Subsflow {
         let gmail = try await connector.open(mailbox, secret: secret)
         let report = try await closing(gmail) { try await scan(gmail, .between(interval), onProgress: onProgress) }
 
-        _ = try await storage.updateMailbox(address) { mailbox in
-            // A Scan that leaves a gap after the last one doesn't move it, or the gap would never be Scanned.
-            guard let last = mailbox.lastScan else { return mailbox.lastScan = interval.end }
-            if interval.start <= last { mailbox.lastScan = max(last, interval.end) }
+        // Read again, because another device may have Scanned it meanwhile. A Scan that leaves a gap after the last one
+        // doesn't count, or the gap would never be Scanned.
+        let last = try await storage.mailboxes().first { $0.address == address }?.lastScan
+        if last.map({ interval.start <= $0 && $0 < interval.end }) ?? true {
+            try await storage.saveLastScan(of: address, interval.end)
         }
         return report
     }

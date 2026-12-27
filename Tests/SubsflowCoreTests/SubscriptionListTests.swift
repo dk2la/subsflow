@@ -56,6 +56,16 @@ import Testing
         #expect(names(list.matching(.init(order: .price))) == ["Dear", "Middle", "Cheap"])
     }
 
+    @Test func sortingByPriceComparesWhatEachCostsPerMonth() async throws {
+        let list = try await list(
+            .sample("Yearly", price: Money(96, "USD"), every: .init(1, .year)),
+            .sample("Monthly", price: Money(20, "USD")),
+            .sample("Weekly", price: Money(6, "USD"), every: .init(1, .week)),
+            .sample("Same as yearly", price: Money(8, "USD")))
+
+        #expect(names(list.matching(.init(order: .price))) == ["Weekly", "Monthly", "Same as yearly", "Yearly"])
+    }
+
     /// Amounts in different currencies can't be compared without converting them, and nothing is converted.
     @Test func sortingByPriceKeepsEachCurrencyTogether() async throws {
         let list = try await list(

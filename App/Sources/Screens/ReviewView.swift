@@ -43,8 +43,8 @@ struct ReviewView: View {
             if let finding = confirming {
                 switch finding.kind {
                 case .usageBased:
-                    ConfirmServiceDialog(
-                        finding: finding, save: { try await scans.confirm(finding.id, as: $0) },
+                    UsageBasedServiceDialog(
+                        confirming: finding, save: { try await scans.confirm(finding.id, as: $0) },
                         close: { confirming = nil })
                 case .subscription, .oneTime:
                     SubscriptionDialog(
@@ -98,8 +98,7 @@ private struct ReviewRow: View {
                 Text("\(mailbox) · \(date.dayText)")
                     .textStyle(.extraSmall)
                     .foregroundStyle(ThemeColor.mutedForeground)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
