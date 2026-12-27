@@ -8,11 +8,16 @@ public struct Subscription: Hashable, Sendable, Identifiable {
     /// an edit never overwrites it.
     public var details: SubscriptionDetails
     public var state: SubscriptionState
+    /// The Finding it was confirmed from. Nil if the owner entered it by hand.
+    public var source: ItemSource?
 
-    public init(id: UUID = UUID(), details: SubscriptionDetails, state: SubscriptionState = .active) {
+    public init(
+        id: UUID = UUID(), details: SubscriptionDetails, state: SubscriptionState = .active, source: ItemSource? = nil
+    ) {
         self.id = id
         self.state = state
         self.details = details
+        self.source = source
     }
 }
 

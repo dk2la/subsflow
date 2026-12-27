@@ -19,6 +19,9 @@ final class StoredSubscription {
     var renewalDayOfMonth = 1
     var category = ""
     var state = SubscriptionState.active.rawValue
+    /// Both empty if the owner entered it by hand.
+    var sourceMailbox = ""
+    var sourceFinding = ""
 
     init(id: UUID) { self.id = id }
 
@@ -37,7 +40,7 @@ final class StoredSubscription {
                 renewal: RenewalSchedule(
                     every: RenewalInterval(intervalCount, unit), next: next, dayOfMonth: renewalDayOfMonth),
                 category: category),
-            state: state)
+            state: state, source: ItemSource(storedMailbox: sourceMailbox, finding: sourceFinding))
     }
 
     func update(from subscription: Subscription) {
@@ -52,6 +55,8 @@ final class StoredSubscription {
         renewalDayOfMonth = details.renewal.dayOfMonth
         category = details.category.rawValue
         state = subscription.state.rawValue
+        sourceMailbox = subscription.source?.mailbox ?? ""
+        sourceFinding = subscription.source?.findingID ?? ""
     }
 }
 

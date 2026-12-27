@@ -11,6 +11,7 @@ public actor InMemoryStorage: Storage {
     private var tracked: [Subscription.ID: Subscription] = [:]
     private var taken: [Charge.ID: Charge] = [:]
     private var connected: [ConnectedMailbox.ID: ConnectedMailbox] = [:]
+    private var services: [UsageBasedService.ID: UsageBasedService] = [:]
 
     public init() {}
 
@@ -59,4 +60,17 @@ public actor InMemoryStorage: Storage {
     }
 
     public func removeMailbox(_ address: ConnectedMailbox.ID) { connected[address] = nil }
+
+    public func usageBasedServices() -> [UsageBasedService] { Array(services.values) }
+
+    public func save(_ service: UsageBasedService) { services[service.id] = service }
+
+    public func updateUsageBasedService(
+        _ id: UsageBasedService.ID, _ change: @Sendable (inout UsageBasedService) -> Void
+    ) -> Bool {
+        guard var service = services[id] else { return false }
+        change(&service)
+        services[id] = service
+        return true
+    }
 }

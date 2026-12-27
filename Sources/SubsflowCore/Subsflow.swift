@@ -89,13 +89,17 @@ public struct Subsflow: Sendable {
     }
 
     /// What the Receipts read so far point to, by service name. The same service in two Mailboxes is two
-    /// Findings, and so are a Subscription and a Usage-based Service from one company.
+    /// Findings, and so are a Subscription and a Usage-based Service from one company. Confirmed ones are left
+    /// out.
     public func findings() async throws -> [Finding] {
         let receipts = try await storage.scannedEmails().flatMap { email -> [Receipt] in
             guard case .receipts(let receipts) = email.outcome else { return [] }
             return receipts
         }
-        return Dictionary(grouping: receipts, by: \.findingID)
+        let confirmed = Set(
+            try await storage.subscriptions().compactMap(\.source?.findingID)
+                + storage.usageBasedServices().compactMap(\.source?.findingID))
+        return Dictionary(grouping: receipts.filter { !confirmed.contains($0.findingID) }, by: \.findingID)
             .map { Finding(id: $0, receipts: $1.sorted { ($0.date, $0.emailID.value) > ($1.date, $1.emailID.value) }) }
             .sorted { $0.id < $1.id }
     }
