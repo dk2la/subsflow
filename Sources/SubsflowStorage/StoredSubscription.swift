@@ -115,11 +115,19 @@ extension SwiftDataStorage {
     public func updateSubscription(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) throws -> Bool {
+        try updateSubscription(id, deletingExpected: [], change)
+    }
+
+    public func updateSubscription(
+        _ id: Subscription.ID, deletingExpected unwanted: Set<Charge.ID>,
+        _ change: @Sendable (inout Subscription) throws -> [Charge]
+    ) throws -> Bool {
         let records = try records(of: id)
         guard var subscription = records.current?.subscription else { return false }
         let charges = try change(&subscription)
         try write {
             try put(subscription, among: records)
+            try delete(unwanted) { $0.status == .expected }
             try insertMissing(charges)
         }
         return true

@@ -16,4 +16,10 @@ public enum SubscriptionState: String, Hashable, Sendable, CaseIterable {
     public var changes: [SubscriptionState] {
         Self.allCases.filter { $0 != self && !(self == .ended && $0 == .cancelled) }
     }
+
+    /// The states that at least one of several Subscriptions can change to.
+    public static func changes(for states: some Sequence<SubscriptionState>) -> [SubscriptionState] {
+        let offered = Set(states.flatMap(\.changes))
+        return allCases.filter(offered.contains)
+    }
 }

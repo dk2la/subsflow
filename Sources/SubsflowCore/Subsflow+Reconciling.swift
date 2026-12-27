@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 extension Subsflow {
     /// Everything tracked as it stands today. None of it is saved: only something the owner did is, together with what
@@ -35,35 +36,41 @@ extension Subsflow {
     }
 
     /// Changes a Subscription as it stands today, which `change` is also given. If the owner changed its price, renewal
-    /// or state, what had passed by then is saved with it, so that the change applies only from now on.
+    /// or state, what had passed by then is saved with it, so that the change applies only from now on. Pass the result
+    /// to `record` if the owner made the change, so that it can be undone.
+    @discardableResult
     func update(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription, CalendarDay) throws -> Void
-    ) async throws {
+    ) async throws -> SubscriptionChange {
         let (today, decisionDay, timeZone) = (today, decisionDay, timeZone())
         let receipts = try await receiptsByFinding()
         let saved = try await storage.charges().filter { $0.itemID == id }
+        let result = Mutex<SubscriptionChange?>(nil)
         let found = try await storage.updateSubscription(id) { stored in
+            let before = stored
             let current = Reconciliation(
                 stored, receipts: stored.sources.flatMap { receipts[$0.findingID] ?? [] }, saved: saved, today: today,
                 timeZone: timeZone)
             var changed = current.subscription
             try change(&changed, today)
-            guard changed.recordDecisions(since: current.subscription, on: decisionDay) else {
+            let affectsCharges = changed.recordDecisions(since: current.subscription, on: decisionDay)
+            if !affectsCharges {
                 // What was worked out stays unsaved, so that a Receipt found later can still correct it.
-                (changed.details.price, changed.details.renewal, changed.state) = (
-                    stored.details.price, stored.details.renewal, stored.state
-                )
-                stored = changed
-                return []
+                (changed.details.renewal, changed.state) = (stored.details.renewal, stored.state)
             }
             // A price from a Receipt isn't saved as the owner's own, or the change couldn't be told any more.
             if changed.details.price == current.subscription.details.price {
                 changed.details.price = stored.details.price
             }
             stored = changed
-            return current.charges
+            result.withLock {
+                $0 = SubscriptionChange(
+                    before: before, after: changed, affectsCharges: affectsCharges, charges: Set(saved.map(\.id)))
+            }
+            return affectsCharges ? current.passedRenewals : []
         }
-        guard found else { throw SubscriptionError.notFound }
+        guard found, let change = result.withLock({ $0 }) else { throw SubscriptionError.notFound }
+        return change
     }
 
     /// The Charges that Receipts show for a Usage-based Service: one for each amount that was taken.

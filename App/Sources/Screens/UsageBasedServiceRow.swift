@@ -6,10 +6,11 @@ struct UsageBasedServiceRow: View {
     let service: UsageBasedService
     let spent: [Money]
     let isCurrent: Bool
+    var isFocused = false
     let open: () -> Void
 
     var body: some View {
-        SidebarCardRow(isCurrent: isCurrent, action: open) {
+        SidebarCardRow(isCurrent: isCurrent, isFocused: isFocused, action: open) {
             Icon(service.details.category.icon).foregroundStyle(ThemeColor.sidebarMutedForeground)
             Text(service.details.name)
                 .textStyle(.small, .medium)

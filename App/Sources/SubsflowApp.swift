@@ -19,12 +19,12 @@ struct SubsflowApp: App {
                 .environment(links)
                 .task { await data.open() }
         }
+        .commands { ActionCommands() }
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 720)
         .windowResizability(.contentMinSize)
         #endif
-        .commands { SettingsCommand() }
     }
 }
 
@@ -37,13 +37,14 @@ private struct WindowContent: View {
     var body: some View {
         Group {
             switch data.library {
-            case .success(let library): ShellView().environment(library).environment(library.reminders)
+            case .success(let library):
+                ShellView(library: library, navigation: navigation)
+                    .environment(library).environment(library.reminders)
             case .failure(let error): CannotOpenView(reason: error.localizedDescription)
             case nil: Rectangle().fill(ThemeColor.background).ignoresSafeArea()
             }
         }
         .environment(navigation)
-        .focusedSceneValue(navigation)
         .onOpenURL(perform: navigation.open)
         .onChange(of: links.pending, initial: true) { if let url = links.take() { navigation.open(url) } }
         #if os(macOS)

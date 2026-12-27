@@ -34,7 +34,7 @@ public struct Notice: Hashable, Sendable, Identifiable {
 public protocol NoticeStorage: Sendable {
     func seenNotices() async throws -> Set<Notice.ID>
 
-    func markSeen(_ id: Notice.ID) async throws
+    func setSeen(_ isSeen: Bool, _ id: Notice.ID) async throws
 }
 
 extension Subsflow {
@@ -46,5 +46,17 @@ extension Subsflow {
     }
 
     /// Records that the owner has seen a Notice. Price changes of that Subscription from before it are done as well.
-    public func markSeen(_ id: Notice.ID) async throws { try await storage.markSeen(id) }
+    public func markSeen(_ id: Notice.ID) async throws { try await markSeen([id]) }
+
+    /// Does the same for several, as one step to undo.
+    public func markSeen(_ ids: [Notice.ID]) async throws {
+        let seen = try await notices().filter { ids.contains($0.id) }
+        guard !seen.isEmpty else { return }
+        for notice in seen { try await storage.setSeen(true, notice.id) }
+        var items: [Subscription.ID] = []
+        for notice in seen where !items.contains(notice.subscriptionID) { items.append(notice.subscriptionID) }
+        await record(UndoableChange(.sawNotice, items)) { core in
+            for notice in seen { try await core.storage.setSeen(false, notice.id) }
+        }
+    }
 }

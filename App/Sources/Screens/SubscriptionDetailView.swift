@@ -6,11 +6,8 @@ struct SubscriptionDetailView: View {
     /// Returns to the list in a one-column layout. Nil when the list is already visible.
     let back: (() -> Void)?
     @Environment(Library.self) private var library
+    @Environment(Workspace.self) private var workspace
     @Environment(\.openURL) private var openURL
-    @State private var dialog: OpenDialog?
-    @State private var problem: String?
-
-    private enum OpenDialog { case edit, cancelled }
 
     private var details: SubscriptionDetails { subscription.details }
 
@@ -35,31 +32,19 @@ struct SubscriptionDetailView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     summary
                     NoticeRows(notices: library.notices(of: subscription.id)) { id in
-                        attempt { try await library.markSeen(id) }
+                        workspace.attempt { try await library.markSeen([id]) }
                     }
                     detailRows
                     SubscriptionReminderRows(subscription: subscription) { timing in
-                        attempt { try await library.setReminder(of: subscription.id, to: timing) }
+                        workspace.attempt { try await library.setReminder(of: subscription.id, to: timing) }
                     }
                     ChargeRows(charges: library.charges.of(subscription.id)) { id in
-                        attempt { try await library.confirmCharge(id) }
+                        workspace.attempt { try await library.confirmCharge(id) }
                     }
                 }
                 .padding(20)
                 .frame(maxWidth: Metrics.contentMaxWidth)
                 .frame(maxWidth: .infinity)
-            }
-        }
-        .themeDialog(isPresented: dialog != nil) {
-            switch dialog {
-            case .edit:
-                SubscriptionDialog(
-                    editing: subscription, today: library.today,
-                    save: { try await library.edit(subscription.id, $0) }, close: { dialog = nil })
-            case .cancelled:
-                CancelledDialog(
-                    subscription: subscription, record: { change(to: .cancelled) }, close: { dialog = nil })
-            case nil: EmptyView()
             }
         }
     }
@@ -83,7 +68,6 @@ struct SubscriptionDetailView: View {
                     .foregroundStyle(ThemeColor.mutedForeground)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let problem { ProblemText(text: problem) }
         }
     }
 
@@ -101,35 +85,18 @@ struct SubscriptionDetailView: View {
     }
 
     private var menuEntries: [MenuEntry] {
-        [.item("Edit", icon: .pencil) { dialog = .edit }]
+        [.item("Edit", icon: .pencil, shortcut: "E") { workspace.edit(subscription) }]
             + (details.cancellationPage.map { page in
                 [.item("Open cancellation page", icon: .externalLink) { openURL(page.url) }]
             } ?? [])
             + [.separator, .label("Change state")]
             + subscription.state.changes.map { state in
-                .item("Mark as \(state.name)\(state == .cancelled ? "…" : "")") {
-                    if state == .cancelled { dialog = .cancelled } else { change(to: state) }
-                }
+                .item(state.changeTitle) { workspace.changeState(of: [subscription], to: state) }
             }
     }
 
     private var price: String {
         let price = "\(details.price.text) · \(details.renewal.interval.text)"
         return subscription.state == .trial ? "then \(price)" : price
-    }
-
-    private func change(to state: SubscriptionState) {
-        attempt { try await library.changeState(of: subscription.id, to: state) }
-    }
-
-    private func attempt(_ action: @escaping () async throws -> Void) {
-        Task {
-            do {
-                try await action()
-                problem = nil
-            } catch {
-                problem = error.localizedDescription
-            }
-        }
     }
 }

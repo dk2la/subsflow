@@ -20,9 +20,9 @@ final class StoredSeenNotice: SyncedRecord {
 extension SwiftDataStorage {
     public func seenNotices() throws -> Set<Notice.ID> { Set(try current(StoredSeenNotice.self).map(\.id)) }
 
-    public func markSeen(_ id: Notice.ID) throws {
+    public func setSeen(_ isSeen: Bool, _ id: Notice.ID) throws {
         let records: [StoredSeenNotice] = try records(#Predicate { $0.id == id })
-        guard records.current == nil else { return }
-        try write { try put(among: records, new: StoredSeenNotice(id: id)) { _ in } }
+        guard (records.current != nil) != isSeen else { return }
+        try write { try put(among: records, new: StoredSeenNotice(id: id)) { $0.removed = !isSeen } }
     }
 }

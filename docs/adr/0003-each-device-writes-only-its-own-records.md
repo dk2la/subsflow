@@ -7,5 +7,5 @@ The store syncs through SwiftData and the owner's private CloudKit database. Whe
 - The latest change wins as a whole. If one device changes the price and another then changes the state, both offline, the earlier change is lost.
 - Deleting something saves a record that says so. No record is ever removed, so a thing has at most one record per device that changed it.
 - What the app can work out by itself, such as missed renewals, is worked out on reading. It is saved only together with something the owner did.
-- What later Receipts change is also worked out on reading (`Reconciliation`), from the Receipts, which sync. A Scan therefore never writes to a Subscription, and it makes no difference which device ran it or when. Each Subscription keeps the day the owner last decided its price, renewal and state, and only later Receipts change them.
+- What later Receipts change is also worked out on reading (`Reconciliation`), from the Receipts, which sync. A Scan therefore never writes to a Subscription, and it makes no difference which device ran it or when. Each Subscription keeps the day the owner last decided its price, renewal and state, and only later Receipts change them. Undoing brings back what was stored before, and the Receipts found since still count.
 - A device's name is kept in a file outside the store and outside backups.

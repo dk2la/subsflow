@@ -14,6 +14,8 @@ final class Library {
     private(set) var today: CalendarDay
     /// Why the data couldn't be loaded.
     private(set) var problem: String?
+    /// What `undo()` would take back.
+    private(set) var undoable: UndoableChange?
     /// This device's reminders, which follow every change made here.
     let reminders: Reminders
     /// Nil if this build has no widget to update, or the data isn't the owner's.
@@ -47,6 +49,7 @@ final class Library {
 
     /// Asks the core again. Needed after any change that doesn't go through this class, and on a new day.
     func reload() async {
+        undoable = await core.undoable
         await openRouter.reload()
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
@@ -73,8 +76,23 @@ final class Library {
         await reload()
     }
 
-    func changeState(of id: Subscription.ID, to state: SubscriptionState) async throws {
-        try await core.changeState(of: id, to: state)
+    func changeState(of ids: [Subscription.ID], to state: SubscriptionState) async throws {
+        do {
+            try await core.changeState(of: ids, to: state)
+        } catch {
+            await reload()  // Some of them may have changed.
+            throw error
+        }
+        await reload()
+    }
+
+    func undo() async throws {
+        do {
+            try await core.undo()
+        } catch {
+            await reload()
+            throw error
+        }
         await reload()
     }
 

@@ -17,6 +17,15 @@ struct Reconciliation {
     /// Its Charges, with an expected one for each renewal that passed without evidence.
     var charges: [Charge] { entries.values.map(\.charge) }
 
+    /// A Charge to save for each renewal date it has dealt with, because the schedule goes on from there. They are saved
+    /// as expected: what a Receipt shows is always worked out from the Receipt.
+    var passedRenewals: [Charge] {
+        entries.values.filter { $0.isRenewal && !$0.isSaved }.map {
+            Charge(
+                id: $0.charge.id, itemID: stored.id, day: $0.renewal, amount: $0.charge.amount, status: .expected)
+        }
+    }
+
     /// - Parameters:
     ///   - receipts: all Receipts from its sources, in any order.
     ///   - saved: its Charges in storage.
@@ -72,6 +81,7 @@ struct Reconciliation {
             var id = Charge.renewalID(of: stored.id, on: receipt.day)
             if entries[id] != nil { id += "/\(receipt.source.emailID.hex)" }
             add(receipt, id: id, renewal: receipt.day)
+            entries[id]!.isRenewal = false
             if movesSchedule, isNewest { renew(from: receipt.day, receipt) }
         }
     }
@@ -187,6 +197,8 @@ private struct Entry {
     /// The renewal date it is for, which can differ from the day it was taken.
     let renewal: CalendarDay
     let isSaved: Bool
+    /// Whether the schedule has this renewal date. Otherwise it is a Charge in between.
+    var isRenewal = true
     /// Oldest first.
     var receipts: [Evidence] = []
 

@@ -10,6 +10,7 @@ public struct Subsflow: Sendable {
     let readingSettingsStorage: any ReadingSettingsStorage
     let now: @Sendable () -> Date
     let timeZone: @Sendable () -> TimeZone
+    let history = UndoHistory()
 
     /// - Parameters:
     ///   - reader: reads Receipts, unless the owner chooses OpenRouter.

@@ -6,12 +6,7 @@ struct UsageBasedServiceDetailView: View {
     /// Returns to the list in a one-column layout. Nil when the list is already visible.
     let back: (() -> Void)?
     @Environment(Library.self) private var library
-    @State private var dialog: OpenDialog?
-    @State private var problem: String?
-
-    private enum OpenDialog { case edit, addCharge }
-
-    private var charges: [Charge] { library.charges.of(service.id) }
+    @Environment(Workspace.self) private var workspace
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,23 +33,13 @@ struct UsageBasedServiceDetailView: View {
                         ValueRow(label: "Category", value: service.details.category.name)
                         ForEach(service.sources, id: \.self) { ValueRow(label: "Mailbox", value: $0.mailbox) }
                     }
-                    ChargeRows(charges: charges, confirm: confirm)
+                    ChargeRows(charges: library.charges.of(service.id)) { id in
+                        workspace.attempt { try await library.confirmCharge(id) }
+                    }
                 }
                 .padding(20)
                 .frame(maxWidth: Metrics.contentMaxWidth)
                 .frame(maxWidth: .infinity)
-            }
-        }
-        .themeDialog(isPresented: dialog != nil) {
-            switch dialog {
-            case .edit:
-                UsageBasedServiceDialog(
-                    editing: service, save: { try await library.edit(service.id, $0) }, close: { dialog = nil })
-            case .addCharge:
-                ChargeDialog(
-                    serviceName: service.details.name, latest: charges.first, today: library.today,
-                    save: { try await library.addCharge($0, to: service.id) }, close: { dialog = nil })
-            case nil: EmptyView()
             }
         }
     }
@@ -67,32 +52,20 @@ struct UsageBasedServiceDetailView: View {
                     .foregroundStyle(ThemeColor.foreground)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                Button("Add Charge") { dialog = .addCharge }
+                Button("Add Charge") { workspace.addCharge(to: service) }
                     .buttonStyle(.theme(.outline, size: .small))
                     .fixedSize()
             }
             Text("Usage-based Service")
                 .textStyle(.small)
                 .foregroundStyle(ThemeColor.mutedForeground)
-            if let problem { ProblemText(text: problem) }
         }
     }
 
     private var menuEntries: [MenuEntry] {
         [
-            .item("Edit", icon: .pencil) { dialog = .edit },
-            .item("Add Charge", icon: .plus) { dialog = .addCharge },
+            .item("Edit", icon: .pencil, shortcut: "E") { workspace.edit(service) },
+            .item("Add Charge", icon: .plus) { workspace.addCharge(to: service) },
         ]
-    }
-
-    private func confirm(_ id: Charge.ID) {
-        Task {
-            do {
-                try await library.confirmCharge(id)
-                problem = nil
-            } catch {
-                problem = error.localizedDescription
-            }
-        }
     }
 }

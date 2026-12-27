@@ -19,6 +19,7 @@ their suffixes change with each release. One CSS pixel is one point.
 | `ThemeTextField` | `ownerWindow-*.js`: `input-control` |
 | `SidebarRows` | `main-*.js`: project folder row, thread card (`36 + 24` px high) and search field; list gap `gap-px` |
 | `RowGroup` | `SettingsGroup-*.js`, and row padding from `settingsLayout-*.js` |
+| `CommandMenuDialog`, `KeyCap` | `ownerWindow-*.js` and `main-*.js`: the command palette and its key caps |
 | `ThemeToggle` | `ownerWindow-*.js`: `switch`, `switch-thumb` |
 | Window buttons | desktop main process: `trafficLightPosition`, x 16 and centred in the top bar |
 
@@ -38,6 +39,9 @@ their suffixes change with each release. One CSS pixel is one point.
   Mailbox in the list, until the owner presses "Got it".
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
+- **Keyboard and selection.** Own choices: the ring around the row the keyboard is on (`primary` at 70%), the check
+  mark and "3 selected" heading for selected rows, the peek panel (the menu surface, 480 × 560 px at most, or the
+  lower 60% in one column) and the layout of the hotkey list.
 - **Sync notice.** Own choice: below the list, only while the app isn't syncing.
 
 Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources/Licenses`.
@@ -50,11 +54,66 @@ Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources
 - `ThemeSelect` is a field that opens a menu, and `ThemeDayField` picks a calendar day.
 - `Sources/Library` connects the screens to the core module. Screens read `Library.subscriptions`,
   `Library.usageBasedServices` and `Library.charges` and call its methods for changes; rules stay in the core.
+- The `Workspace` of a window holds the search, filter, selection and open dialog. See "Actions and hotkeys".
 - To try the app without touching real data, set `SUBSFLOW_STORE` in a debug build: `memory`, or the path of
   another store file.
 - `Navigation` holds what one window shows: a Subscription or Usage-based Service, the settings, or neither.
   Views get it from the environment.
 - `SettingsView` lists the groups of settings. A new group is its own view, made of a `RowGroup` with `SettingRow`s.
+
+## Actions and hotkeys
+
+`AppAction.all` lists everything the owner can do. The command menu, the hotkeys, the `?` list and the Mac menu bar
+are all made from it. The code is in `Sources/Actions`.
+
+**To add an action**, put it in the array for its feature, such as `receiptActions`. A new feature gets its own file
+with its own array, and one more name in `AppAction.all`:
+
+```swift
+AppAction(
+    title: "Dismiss Finding", group: .receipts, icon: .close, hotkeys: [.key("d")],
+    isAvailable: { $0.focusedFinding != nil }
+) { workspace in
+    if let finding = workspace.focusedFinding { workspace.attempt { try await … } }
+}
+```
+
+- `title` and `hotkeys` must be unique; a debug build stops if they aren't. End the title in `…` if it asks something
+  first.
+- `isAvailable` hides it from the command menu, disables it in the menu bar and turns its hotkey off.
+- Check a new hotkey against Linear's. The command menu needs none.
+
+**To add a screen to `G`**, add a case to `Screen`. Its `goToLetter` makes the action. Taken: `E` all, `N`
+Entertainment, `W` Work, `T` AI Tools, `H` Home, `I` review list, `M` Mailboxes, `S` Settings.
+
+**`Workspace`** is what one window's actions work on. Views get it from the environment.
+
+- `targets` are the Subscriptions to act on: the selected ones, else the one the keyboard is on, else the open one.
+  `targetService` is the same for a Usage-based Service, which can't be selected. `selected` is the selection alone.
+- `focusedFinding` and `focusedUnreadable` are what the keyboard is on in the review list. While that list is open,
+  `J`, `K` and `Enter` work there and `targets` is empty.
+- `present { … }` shows a dialog, `choose(_:_:)` asks for one of several choices in the command menu's look, and
+  `attempt { … }` does something that can fail and shows why if it does. Actions use these and not
+  `.themeDialog`, because they can start from any screen.
+- `open(_:)` and `go(to:)` change `Navigation`, which remains the one place that says what is shown.
+
+**Undo** is in the core. A method that changes something for the owner calls `record` with a new
+`UndoableChange.Kind` and what takes it back; one that changes several items records them as one step.
+`undoTitle` names it. What a Scan or a passing renewal does isn't recorded. Steps are kept while the app is open.
+
+Hotkeys without Command are off while a text field has the keyboard, and all of them while a menu or dialog is open.
+On a keyboard with another alphabet, a key counts as the Latin letter in its place.
+
+### Compared with Linear
+
+Linear isn't installed here, so its `?` list has not been checked. This is what its public documentation says:
+
+- **Confirmed:** `Cmd K`, `C`, `J` / `K` and arrows, `X`, `Shift` with arrows, `Cmd A`, `F`, `/`, `Cmd F`, `Cmd Z`,
+  `Shift V`, `G` `I`, and `Esc` to clear a selection.
+- **Only on KeyCombiner, a third-party list:** `Enter`, `Space`, `Esc` to go back, `E`, `S`, `G` `S`, `G` `E` and
+  `G` `M` (Linear's "my issues", here Mailboxes).
+- **Not found:** `?`.
+- **Own choices:** `G` with `N`, `W`, `T` or `H`.
 
 ## Opening a Subscription from outside a window
 

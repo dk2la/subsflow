@@ -61,6 +61,9 @@ extension Subsflow {
                 renewal: details.renewal == suggested.renewal ? latest : decisionDay,
                 state: state == suggested.state ? latest : decisionDay))
         try await storage.save(subscription)
+        await record(UndoableChange(.confirmedFinding, [subscription.id])) {
+            try await $0.deleteSubscription(subscription.id)
+        }
         return subscription
     }
 
@@ -70,6 +73,9 @@ extension Subsflow {
         let finding = try await finding(id, .usageBased)
         let service = UsageBasedService(id: finding.itemID, details: try details.checked(), source: finding.source)
         try await storage.save(service)
+        await record(UndoableChange(.confirmedFinding, [service.id])) {
+            try await $0.deleteUsageBasedService(service.id)
+        }
         return service
     }
 

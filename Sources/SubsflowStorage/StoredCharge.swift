@@ -21,8 +21,8 @@ final class StoredCharge: SyncedRecord {
 
     var key: String { id }
 
-    /// An expected Charge is only assumed.
-    var givesWay: Bool { !removed && status == Charge.Status.expected.rawValue }
+    /// An expected Charge is only assumed. So is that it was taken back, which another device may know better.
+    var givesWay: Bool { status == Charge.Status.expected.rawValue }
 
     /// Nil if the record can't be understood, such as one saved by a newer version of the app.
     var charge: Charge? {
@@ -56,9 +56,27 @@ extension SwiftDataStorage {
         return true
     }
 
-    /// Adds the Charges whose ids aren't there yet. Call it inside `write`.
+    public func deleteCharges(_ ids: Set<Charge.ID>) throws { try write { try delete(ids) { _ in true } } }
+
+    /// Adds the Charges whose ids aren't there yet, or were deleted. Call it inside `write`.
     func insertMissing(_ charges: [Charge]) throws {
-        for charge in charges where try records(ofCharge: charge.id).isEmpty { try put(charge, among: []) }
+        for charge in charges {
+            let records = try records(ofCharge: charge.id)
+            if records.current == nil { try put(charge, among: records) }
+        }
+    }
+
+    /// Deletes those of the Charges that match. Call it inside `write`.
+    func delete(_ ids: Set<Charge.ID>, where matches: (Charge) -> Bool) throws {
+        for id in ids {
+            let records = try records(ofCharge: id)
+            guard let charge = records.current?.charge, matches(charge) else { continue }
+            try put(among: records, new: StoredCharge(id: id)) {
+                // Its status decides which records of other devices the deletion wins over.
+                $0.update(from: charge)
+                $0.removed = true
+            }
+        }
     }
 
     /// Call it inside `write`.

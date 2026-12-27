@@ -15,14 +15,16 @@ extension Subsflow {
         let subscription = Subscription(
             details: try details.checked(today: today), state: state, decisions: OwnerDecisions(on: decisionDay))
         try await storage.save(subscription)
+        await record(UndoableChange(.added, [subscription.id])) { try await $0.deleteSubscription(subscription.id) }
         return subscription
     }
 
     /// Replaces the details of a tracked Subscription.
     public func edit(_ id: Subscription.ID, _ details: SubscriptionDetails) async throws {
-        try await update(id) { subscription, today in
+        let change = try await update(id) { subscription, today in
             subscription.details = try details.checked(today: today, replacing: subscription.details)
         }
+        await record(.edited, [change])
     }
 }
 

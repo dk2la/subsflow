@@ -346,6 +346,67 @@ import Testing
         #expect(try await core.notices().isEmpty)
     }
 
+    // MARK: Undo
+
+    /// The edited dates are near the Receipts too, so that a Charge saved for one of them could stay behind.
+    @Test func undoingAnEditKeepsWhatReceiptsAddedSince() async throws {
+        let id = try await track()
+        let core = core
+        try await core.edit(id, .streamly(20, next: "2027-01-09"))
+        mail.clock.set("2027-01-10")
+        try await mail.receive(.receipt("2027-01-05", 12))
+        #expect(await core.undoable?.kind == .edited)
+        try await core.changeState(of: id, to: .cancelled)
+
+        try await core.undo()
+        try await core.undo()
+
+        #expect(try await history(id) == ["2027-01-05 12 EUR confirmed", "2026-12-05 9.99 EUR confirmed"])
+        #expect(try await current(id).details == .streamly(12, next: "2027-02-05"))
+        #expect(try await core.notices().map(\.kind).count == 1)
+    }
+
+    @Test func undoingACancellationTakesBackItsWarning() async throws {
+        let id = try await track()
+        let core = core
+        try await core.changeState(of: id, to: .cancelled)
+        mail.clock.set("2027-01-10")
+        try await mail.receive(.receipt("2027-01-05"))
+        #expect(try await core.notices().count == 1)
+
+        try await core.undo()
+
+        #expect(try await core.notices().isEmpty)
+        #expect(try await current(id).state == .active)
+        #expect(try await next(id) == "2027-02-05")
+        #expect(try await history(id).count == 2)
+    }
+
+    @Test func undoingAConfirmationKeepsTheReceiptFoundSince() async throws {
+        let id = try await track()
+        mail.clock.set("2027-01-10")
+        let core = core
+        try await core.confirmCharge(try #require(try await core.charges().of(id).first).id)
+        try await mail.receive(.receipt("2027-01-06", 11))
+        try await core.undo()
+        #expect(try await history(id).first == "2027-01-06 11 EUR confirmed")
+        #expect(await core.undoable == nil)
+    }
+
+    @Test func aNoticeMarkedAsSeenByMistakeReturns() async throws {
+        let id = try await track()
+        mail.clock.set("2027-01-05")
+        try await mail.receive(.receipt("2026-12-30", 11), .receipt("2027-01-05", 12))
+        let core = core
+        let notices = try await core.notices()
+        #expect(notices.count == 2)
+        #expect(await core.undoable == nil)
+        try await core.markSeen(notices.map(\.id))
+        #expect(try await core.notices().isEmpty)
+        #expect(try await core.undo() == UndoableChange(.sawNotice, [id]))
+        #expect(try await core.notices() == notices)
+    }
+
     // MARK: Missing details
 
     @Test func aReceiptWithoutAPriceConfirmsARenewalAtTheKnownOne() async throws {

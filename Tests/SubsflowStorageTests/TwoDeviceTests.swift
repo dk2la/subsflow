@@ -264,9 +264,14 @@ import Testing
             #expect(try await core.subscriptions()[id]?.details.price == Money(12, "EUR"))
         }
 
-        try await mac.open(on: "2027-01-27").markSeen(try #require(try await mac.open(on: "2027-01-27").notices().first).id)
+        let macCore = try mac.open(on: "2027-01-27")
+        try await macCore.markSeen(try #require(try await macCore.notices().first).id)
         try iCloud.sync(mac, phone)
         for device in [phone, mac] { #expect(try await device.open(on: "2027-01-27").notices().isEmpty) }
+
+        try await macCore.undo()
+        try iCloud.sync(mac, phone)
+        for device in [phone, mac] { #expect(try await device.open(on: "2027-01-27").notices().count == 1) }
     }
 
     /// The Mac applies a Receipt while the phone, offline, holds a decision from the same time.

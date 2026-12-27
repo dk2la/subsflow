@@ -30,8 +30,16 @@ public actor InMemoryStorage: Storage {
     public func updateSubscription(_ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge])
         rethrows -> Bool
     {
+        try updateSubscription(id, deletingExpected: [], change)
+    }
+
+    public func updateSubscription(
+        _ id: Subscription.ID, deletingExpected unwanted: Set<Charge.ID>,
+        _ change: @Sendable (inout Subscription) throws -> [Charge]
+    ) rethrows -> Bool {
         guard var subscription = tracked[id] else { return false }
         let charges = try change(&subscription)
+        for id in unwanted where taken[id]?.status == .expected { taken[id] = nil }
         tracked[id] = subscription
         for charge in charges where taken[charge.id] == nil { taken[charge.id] = charge }
         return true
@@ -50,6 +58,8 @@ public actor InMemoryStorage: Storage {
         return true
     }
 
+    public func deleteCharges(_ ids: Set<Charge.ID>) { for id in ids { taken[id] = nil } }
+
     public func mailboxes() -> [ConnectedMailbox] {
         connections.map { ConnectedMailbox(address: $0, connection: $1, lastScan: lastScans[$0]) }
     }
@@ -64,7 +74,9 @@ public actor InMemoryStorage: Storage {
 
     public func seenNotices() -> Set<Notice.ID> { seen }
 
-    public func markSeen(_ id: Notice.ID) { seen.insert(id) }
+    public func setSeen(_ isSeen: Bool, _ id: Notice.ID) {
+        if isSeen { seen.insert(id) } else { seen.remove(id) }
+    }
 
     public func usageBasedServices() -> [UsageBasedService] { Array(services.values) }
 
@@ -78,4 +90,6 @@ public actor InMemoryStorage: Storage {
         services[id] = service
         return true
     }
+
+    public func deleteUsageBasedService(_ id: UsageBasedService.ID) -> Bool { services.removeValue(forKey: id) != nil }
 }
