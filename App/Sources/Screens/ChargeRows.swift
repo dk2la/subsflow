@@ -1,7 +1,7 @@
 import SubsflowCore
 import SwiftUI
 
-/// The past Charges of one Subscription, newest first.
+/// The past Charges of one Subscription or Usage-based Service, newest first.
 struct ChargeRows: View {
     let charges: [Charge]
     let confirm: (Charge.ID) -> Void

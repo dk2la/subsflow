@@ -6,20 +6,21 @@ import SwiftUI
 @Observable
 final class Navigation {
     enum Page: Hashable {
-        case subscription(Subscription.ID)
+        /// A Subscription or a Usage-based Service.
+        case item(UUID)
         case settings
     }
 
     var page: Page?
 
-    /// The Subscription being shown, if any.
-    var subscriptionID: Subscription.ID? {
-        get { if case .subscription(let id) = page { id } else { nil } }
-        set { page = newValue.map(Page.subscription) }
+    /// The id of the Subscription or Usage-based Service being shown, if any.
+    var itemID: UUID? {
+        get { if case .item(let id) = page { id } else { nil } }
+        set { page = newValue.map(Page.item) }
     }
 
     /// Shows what one of the app's own links leads to.
     func open(_ url: URL) {
-        if let link = SubscriptionLink(url) { page = .subscription(link.id) }
+        if let link = SubscriptionLink(url) { page = .item(link.id) }
     }
 }

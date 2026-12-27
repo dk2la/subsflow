@@ -47,17 +47,16 @@ struct ShellView: View {
 
     private var twoColumns: some View {
         HStack(spacing: 0) {
-            SubscriptionListView(selection: $navigation.subscriptionID)
+            SubscriptionListView(selection: $navigation.itemID)
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
             if navigation.page == .settings {
                 SettingsView(back: nil)
-            } else if let subscription {
-                SubscriptionDetailView(subscription: subscription, back: nil)
-                    .id(subscription.id)
+            } else if hasSelection {
+                detail(back: nil).id(navigation.itemID)
             } else {
-                Text("Select a Subscription")
+                Text("Select a Subscription or Usage-based Service")
                     .textStyle(.small)
                     .foregroundStyle(ThemeColor.mutedForeground)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,13 +66,13 @@ struct ShellView: View {
 
     private var oneColumn: some View {
         ZStack {
-            SubscriptionListView(selection: $navigation.subscriptionID)
-                .accessibilityHidden(navigation.page == .settings || subscription != nil)
+            SubscriptionListView(selection: $navigation.itemID)
+                .accessibilityHidden(navigation.page == .settings || hasSelection)
             if navigation.page == .settings {
                 pushed(SettingsView(back: back))
-            } else if let subscription {
-                // The id keeps an open dialog from carrying over to another Subscription.
-                pushed(SubscriptionDetailView(subscription: subscription, back: back)).id(subscription.id)
+            } else if hasSelection {
+                // The id keeps an open dialog from carrying over to another item.
+                pushed(detail(back: back)).id(navigation.itemID)
             }
         }
         .animation(.easeOut(duration: 0.2), value: navigation.page)
@@ -96,8 +95,22 @@ struct ShellView: View {
         }
     }
 
+    @ViewBuilder private func detail(back: (() -> Void)?) -> some View {
+        if let subscription {
+            SubscriptionDetailView(subscription: subscription, back: back)
+        } else if let service {
+            UsageBasedServiceDetailView(service: service, back: back)
+        }
+    }
+
+    private var hasSelection: Bool { subscription != nil || service != nil }
+
     private var subscription: Subscription? {
-        navigation.subscriptionID.flatMap { library.subscriptions[$0] }
+        navigation.itemID.flatMap { library.subscriptions[$0] }
+    }
+
+    private var service: UsageBasedService? {
+        navigation.itemID.flatMap { library.usageBasedServices[$0] }
     }
 }
 

@@ -1,13 +1,16 @@
 import SubsflowCore
 import SwiftUI
 
-/// The sidebar: search, Categories, and the Subscriptions in the chosen one.
+/// The sidebar: totals, search, Categories, and the Subscriptions and Usage-based Services in the chosen one.
 struct SubscriptionListView: View {
-    @Binding var selection: Subscription.ID?
+    /// The id of a Subscription or a Usage-based Service.
+    @Binding var selection: UUID?
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
     @State private var query = SubscriptionQuery()
-    @State private var isAdding = false
+    @State private var adding: Adding?
+
+    private enum Adding { case subscription, usageBasedService }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,16 +23,18 @@ struct SubscriptionListView: View {
                 Button { navigation.page = .settings } label: { Icon(.settings) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                     .accessibilityLabel("Settings")
-                Button { isAdding = true } label: { Icon(.plus) }
+                ThemeMenu(entries: addEntries) { Icon(.plus) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
-                    .accessibilityLabel("Add Subscription")
+                    .accessibilityLabel("Add")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    totals
                     SidebarSearchField(prompt: "Search", text: $query.search)
                     categories.padding(.top, 8)
                     listHeader
                     list
+                    usageBasedServices
                 }
                 .padding(.horizontal, Metrics.sidebarInset)
                 .padding(.bottom, Metrics.sidebarInset)
@@ -37,35 +42,68 @@ struct SubscriptionListView: View {
             .scrollIndicators(.never)
         }
         .background { Rectangle().fill(ThemeColor.sidebar).ignoresSafeArea() }
-        .themeDialog(isPresented: isAdding) {
-            SubscriptionDialog(
-                adding: SubscriptionDraft(category: query.category ?? .entertainment, today: library.today),
-                save: { selection = try await library.add($0, state: $1) },
-                close: { isAdding = false })
+        .themeDialog(isPresented: adding != nil) {
+            switch adding {
+            case .subscription:
+                SubscriptionDialog(
+                    adding: SubscriptionDraft(category: query.category ?? .entertainment, today: library.today),
+                    save: { selection = try await library.add($0, state: $1) },
+                    close: { adding = nil })
+            case .usageBasedService:
+                UsageBasedServiceDialog(
+                    addingIn: query.category ?? .work, save: { selection = try await library.add($0) },
+                    close: { adding = nil })
+            case nil: EmptyView()
+            }
+        }
+    }
+
+    private var addEntries: [MenuEntry] {
+        [
+            .item("Add Subscription") { adding = .subscription },
+            .item("Add Usage-based Service") { adding = .usageBasedService },
+        ]
+    }
+
+    @ViewBuilder private var totals: some View {
+        let totals = library.subscriptions.totals
+        let services = library.usageBasedServices.matching()
+        if !totals.isEmpty || !services.isEmpty {
+            TotalsView(totals: totals, usage: services.isEmpty ? nil : library.spentThisMonth(on: services))
+                .padding(.top, 4)
+                .padding(.bottom, 12)
         }
     }
 
     private var categories: some View {
         VStack(spacing: 1) {
             SidebarNavigationRow(
-                title: "All", icon: .layers, count: library.subscriptions.count(in: nil),
+                title: "All", icon: .layers, count: count(in: nil),
                 isCurrent: query.category == nil
             ) { query.category = nil }
             ForEach(Category.allCases, id: \.self) { category in
                 SidebarNavigationRow(
-                    title: category.name, icon: category.icon, count: library.subscriptions.count(in: category),
+                    title: category.name, icon: category.icon, count: count(in: category),
                     isCurrent: query.category == category
                 ) { query.category = category }
             }
         }
     }
 
+    private func count(in category: Category?) -> Int {
+        library.subscriptions.count(in: category) + library.usageBasedServices.count(in: category)
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .textStyle(.extraSmall, .medium)
+            .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private var listHeader: some View {
         HStack(spacing: 0) {
-            Text(query.category?.name ?? "All Subscriptions")
-                .textStyle(.extraSmall, .medium)
-                .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
-                .accessibilityAddTraits(.isHeader)
+            sectionTitle("Subscriptions")
             Spacer(minLength: 0)
             ThemeMenu(entries: [.label("Sort by")] + orderEntries) { Icon(.sort, size: 14) }
                 .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
@@ -98,6 +136,24 @@ struct SubscriptionListView: View {
                 SubscriptionRow(
                     subscription: subscription, today: library.today, isCurrent: selection == subscription.id
                 ) { selection = subscription.id }
+            }
+        }
+    }
+
+    @ViewBuilder private var usageBasedServices: some View {
+        let services = library.usageBasedServices.matching(category: query.category, search: query.search)
+        if !services.isEmpty {
+            sectionTitle("Usage-based Services")
+                .padding(.horizontal, Metrics.rowInset)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+            LazyVStack(spacing: 1) {
+                ForEach(services) { service in
+                    UsageBasedServiceRow(
+                        service: service, spent: library.spentThisMonth(on: [service]),
+                        isCurrent: selection == service.id
+                    ) { selection = service.id }
+                }
             }
         }
     }
