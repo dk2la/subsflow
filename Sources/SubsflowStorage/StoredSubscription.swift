@@ -40,6 +40,8 @@ final class StoredSubscription: SyncedRecord, StoresSources {
     /// Such as `2027-01-31`.
     var mergedOn = ""
     var mergedCountsBoth = false
+    /// Which of them some details were kept from, as JSON.
+    var mergedKept = Data()
 
     init(id: UUID) { self.id = id }
 
@@ -81,7 +83,8 @@ final class StoredSubscription: SyncedRecord, StoresSources {
         let ids = mergedIDs.split(separator: ",").compactMap { UUID(uuidString: String($0)) }
         guard !ids.isEmpty else { return nil }
         return MergedSubscriptions(
-            ids, on: CalendarDay(mergedOn) ?? CalendarDay(saved, in: .gmt), countsBoth: mergedCountsBoth)
+            ids, on: CalendarDay(mergedOn) ?? CalendarDay(saved, in: .gmt), countsBoth: mergedCountsBoth,
+            kept: (try? JSONDecoder().decode(MergedSubscriptions.Kept.self, from: mergedKept)) ?? .init())
     }
 
     /// An address that can't be used falls back to the known link.
@@ -117,6 +120,7 @@ final class StoredSubscription: SyncedRecord, StoresSources {
         mergedIDs = subscription.merged?.ids.map(\.uuidString).joined(separator: ",") ?? ""
         mergedOn = subscription.merged?.day.description ?? ""
         mergedCountsBoth = subscription.merged?.countsBoth ?? false
+        mergedKept = subscription.merged.flatMap { try? JSONEncoder().encode($0.kept) } ?? Data()
     }
 }
 

@@ -70,15 +70,38 @@ struct TrackedSubscriptions {
     /// What was taken before a merge is worked out for each Subscription as it was then, with its own renewals. Only
     /// what came later is for the merged one.
     private func reconcile(_ subscription: Subscription, on day: CalendarDay) -> Reconciliation {
-        var past: PastCharges?
-        if let merged = subscription.merged {
-            let mergeDay = min(merged.day, day)
-            past = PastCharges(until: mergeDay)
-            for member in members(of: merged) {
-                past!.add(reconcile(member, on: mergeDay), countingBoth: merged.countsBoth)
-            }
+        guard let merged = subscription.merged else { return reconcile(subscription, past: nil, on: day) }
+        let mergeDay = min(merged.day, day)
+        let reconciled = members(of: merged).map { reconcile($0, on: mergeDay) }
+        var past = PastCharges(until: mergeDay)
+        for member in reconciled {
+            past.add(
+                member, countingBoth: merged.countsBoth, givesRenewal: merged.kept.nextRenewal == member.subscription.id,
+                givesPrice: merged.kept.price == member.subscription.id)
         }
-        return Reconciliation(
+
+        func member(_ id: Subscription.ID?) -> Subscription? {
+            guard let id else { return nil }
+            return (reconciled.first { $0.subscription.id == id } ?? stored[id].map { reconcile($0, on: mergeDay) })?
+                .subscription
+        }
+        // If one hasn't arrived from another device yet, what was saved with the merge counts.
+        var subscription = subscription
+        let kept = merged.kept
+        if let price = member(kept.price)?.details.price { subscription.details.price = price }
+        if let interval = member(kept.interval)?.details.renewal.interval {
+            subscription.details.renewal.interval = interval
+        }
+        if let next = member(kept.nextRenewal)?.details.renewal {
+            subscription.details.renewal = RenewalSchedule(
+                every: subscription.details.renewal.interval, next: next.next, dayOfMonth: next.dayOfMonth)
+        }
+        if let state = member(kept.state)?.state { subscription.state = state }
+        return reconcile(subscription, past: past, on: day)
+    }
+
+    private func reconcile(_ subscription: Subscription, past: PastCharges?, on day: CalendarDay) -> Reconciliation {
+        Reconciliation(
             subscription, receipts: subscription.sources.receipts(in: receipts), saved: saved[subscription.id] ?? [],
             past: past, today: day, timeZone: timeZone)
     }

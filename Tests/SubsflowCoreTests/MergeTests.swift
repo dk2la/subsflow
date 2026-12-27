@@ -255,6 +255,92 @@ import Testing
         #expect(try await current(id).details.price == Money(9.99, "EUR"))
     }
 
+    /// As if they hadn't been merged. The owner kept a side's price, and didn't decide on an amount.
+    @Test func aReceiptFromBeforeTheMergeThatIsFoundLaterStillCounts() async throws {
+        let (a, b) = (try await track(), try await track(in: work))
+        mail.clock.set("2027-01-08")
+        let id = try await merge(a, b) { merge in
+            for detail in SubscriptionMerge.Detail.allCases { merge[detail] = .second }
+        }
+        try await mail.receive(.receipt("2027-01-07", 12), in: work)
+        #expect(try await current(id).details.price == Money(12, "EUR"))
+        #expect(try await current(id).details.renewal.next == .on("2027-02-05"))
+        #expect(try await mail.history(id).first == "2027-01-07 12 EUR confirmed")
+        #expect(try await core.notices().map(\.subscriptionID) == [id])
+        try await core.markSeen(try #require(try await core.notices().first).id)
+
+        mail.clock.set("2027-02-06")
+        try await mail.receive(.receipt("2027-02-05", 12), in: work)
+        #expect(try await current(id).details.price == Money(12, "EUR"))
+        #expect(try await core.notices().isEmpty)
+    }
+
+    @Test func whatTheOwnerChangesAfterTheMergeWinsOverSuchAReceipt() async throws {
+        let (a, b) = (try await track(), try await track(in: work))
+        mail.clock.set("2027-01-08")
+        let id = try await merge(a, b)
+        var details = try await current(id).details
+        details.price = Money(7, "EUR")
+        try await core.edit(id, details)
+        try await mail.receive(.receipt("2027-01-07", 12))
+        try await mail.receive(.receipt("2027-01-07", 12), in: work)
+        #expect(try await current(id).details == details)
+
+        try await core.undo()
+        #expect(try await current(id).details.price == Money(12, "EUR"))
+        try await core.changeState(of: id, to: .cancelled)
+        #expect(try await current(id).state == .cancelled)
+        mail.clock.set("2027-02-01")
+        #expect(try await current(id).state == .cancelled)
+        mail.clock.set("2027-02-06")
+        #expect(try await current(id).state == .ended)
+    }
+
+    /// The owner hasn't seen the new price yet, on one that they cancelled.
+    @Test func noticesTheOwnerHasNotSeenStay() async throws {
+        let (a, b) = (try await track(), try await track(in: work))
+        try await core.changeState(of: b, to: .cancelled)
+        mail.clock.set("2027-01-06")
+        try await mail.receive(.receipt("2027-01-05", 12))
+        try await mail.receive(.receipt("2027-01-05", 12), in: work)
+        let before = Set(try await core.notices().map(\.id))
+        #expect(before.count == 2)
+        let id = try await merge(a, b)
+        #expect(Set(try await core.notices().map(\.id)) == before)
+        #expect(Set(try await core.notices().map(\.subscriptionID)) == [id])
+    }
+
+    // MARK: A Scan while the owner is choosing
+
+    @Test func detailsThatChangedMeanwhileAreShownAgainFirst() async throws {
+        let (a, b) = (try await track(), try await track(in: work))
+        mail.clock.set("2027-01-06")
+        var merge = try await core.merge(of: a, b)
+        merge[.price] = .second
+        merge.countsBoth = true
+        try await mail.receive(.receipt("2027-01-05", 12), in: work)
+
+        await #expect(throws: SubscriptionMergeError.changed) { try await self.core.merge(merge) }
+        #expect(try await core.subscriptions().count(in: nil) == 2)
+
+        merge = try await core.updated(merge)
+        #expect(merge[.price] == .second)
+        #expect(merge.second.details.price == Money(12, "EUR"))
+        #expect(merge.countsBoth)
+        let merged = try await core.merge(merge)
+        #expect(merged.details.price == Money(12, "EUR"))
+        #expect(merged.details.renewal.next == .on("2027-02-05"))
+    }
+
+    @Test func aDayThatPassesMeanwhileIsNoticedToo() async throws {
+        let (a, b) = (try await track(), try await track(in: work))
+        mail.clock.set("2027-01-05")
+        let merge = try await core.merge(of: a, b)
+        mail.clock.set("2027-01-06")
+        await #expect(throws: SubscriptionMergeError.changed) { try await self.core.merge(merge) }
+        #expect(try await core.updated(merge).first.details.renewal.next == .on("2027-02-05"))
+    }
+
     // MARK: What to keep
 
     @Test func theOwnerChoosesWhatToKeep() async throws {

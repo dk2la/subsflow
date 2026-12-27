@@ -8,16 +8,23 @@ struct PastCharges {
     private(set) var entries: [Charge.ID: Entry] = [:]
     private(set) var apart = Apart()
     private var findings: [Set<Finding.ID>] = []
+    /// Those from before the merge.
+    private var members: [(reconciliation: Reconciliation, givesPrice: Bool)] = []
     /// The shortest interval so far.
     private var interval: RenewalInterval?
 
     init(until end: CalendarDay) { self.end = end }
 
     /// Adds what one of them had by then.
-    mutating func add(_ member: Reconciliation, countingBoth: Bool) {
+    /// - Parameters:
+    ///   - givesRenewal: whether the next renewal is counted from this one's. Then the renewals it has dealt with are
+    ///     part of it, even if another device did so after the merge.
+    ///   - givesPrice: whether its price was kept, and with it the Notices about that.
+    mutating func add(_ member: Reconciliation, countingBoth: Bool, givesRenewal: Bool, givesPrice: Bool) {
+        members.append((member, givesPrice))
         let interval = member.subscription.details.renewal.interval
         let shortest = [interval, self.interval].compactMap(\.self).min { $0.tolerance < $1.tolerance }!
-        var added = member.entries.filter { $1.charge.status == .confirmed || $1.renewal <= end }
+        var added = member.entries.filter { givesRenewal || $1.charge.status == .confirmed || $1.renewal <= end }
         if !countingBoth {
             for (id, other) in Entry.pairs(entries, added, every: shortest) {
                 entries[id] = entries[id]!.combined(with: added[other]!)
@@ -34,6 +41,15 @@ struct PastCharges {
         findings.append(Set(member.subscription.sources.map(\.findingID)))
         if countingBoth, findings.count > 1 { apart.sets.append(findings) }
         self.interval = shortest
+    }
+}
+
+extension PastCharges {
+    /// What the owner hasn't seen yet about those from before the merge.
+    func notices(seen: Set<Notice.ID>) -> [Notice] {
+        members.flatMap { member, givesPrice in
+            member.notices(seen: seen).filter { if case .priceChange = $0.kind { givesPrice } else { true } }
+        }
     }
 }
 

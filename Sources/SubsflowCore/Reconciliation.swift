@@ -221,7 +221,10 @@ struct Reconciliation {
                 change.entry.receipts.last { $0.price != nil }!, change.entry)
         }
         let unseen = priceChanges.lastIndex { seen.contains($0.id) }.map { priceChanges[($0 + 1)...] }
-        return warnings + (unseen ?? priceChanges[...])
+        let earlier = (past?.notices(seen: seen) ?? []).map {
+            Notice(id: $0.id, subscriptionID: stored.id, kind: $0.kind, day: $0.day, link: $0.link)
+        }
+        return warnings + (unseen ?? priceChanges[...]) + earlier
     }
 
     private func notice(_ kind: Notice.Kind, _ name: String, _ receipt: Evidence, _ entry: Entry) -> Notice {

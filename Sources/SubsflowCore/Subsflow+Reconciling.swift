@@ -59,11 +59,13 @@ extension Subsflow {
                 // What was worked out stays unsaved, so that a Receipt found later can still correct it.
                 (changed.details.renewal, changed.state) = (stored.details.renewal, stored.state)
             }
+            (changed.sources, changed.merged) = (stored.sources, stored.merged)
+            changed.merged?.changed(
+                price: changed.details.price != current.subscription.details.price, renewalAndState: affectsCharges)
             // A price from a Receipt isn't saved as the owner's own, or the change couldn't be told any more.
             if changed.details.price == current.subscription.details.price {
                 changed.details.price = stored.details.price
             }
-            (changed.sources, changed.merged) = (stored.sources, stored.merged)
             stored = changed
             result.withLock {
                 $0 = SubscriptionChange(

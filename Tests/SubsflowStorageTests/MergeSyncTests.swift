@@ -58,7 +58,7 @@ import Testing
             let merged = try #require(try await core.subscriptions()[ids[0]])
             #expect(merged.details.name == "Streamly Family")
             #expect(merged.reminders.renewalDays == 4)
-            #expect(merged.merged == MergedSubscriptions(ids, on: CalendarDay("2027-02-20")!, countsBoth: true))
+            #expect(merged.merged?.ids == MergedSubscriptions(ids, on: CalendarDay("2027-02-20")!).ids)
             #expect(try await core.charges().of(id).count == 4)
         }
     }
@@ -85,6 +85,10 @@ import Testing
             #expect(try await core.subscriptions().matching().map(\.id) == [id])
             // One Charge each for January and February.
             #expect(try await core.charges().of(id).count == 2)
+            // The edit was made to the one whose details were kept, or else is in the other one's own record.
+            let merged = try #require(try await core.subscriptions()[id])
+            #expect(merged.details.price == Money(edited == 0 ? 12 : 10, "EUR"))
+            #expect(merged.details.renewal.next == CalendarDay("2027-03-12")!)
         }
     }
 

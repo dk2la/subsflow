@@ -130,7 +130,7 @@ extension Subsflow {
         let found = try await storage.updateSubscription(id, deletingExpected: Set(unwanted.map(\.id))) {
             var details = before.details
             if change.affectsCharges {
-                ($0.state, $0.decisions) = (before.state, before.decisions)
+                ($0.state, $0.decisions, $0.merged) = (before.state, before.decisions, before.merged)
             } else {
                 (details.price, details.renewal) = ($0.details.price, $0.details.renewal)
             }
