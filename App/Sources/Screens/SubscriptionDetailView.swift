@@ -80,7 +80,7 @@ struct SubscriptionDetailView: View {
             if let page = details.cancellationPage {
                 CancellationLinkRow(page: page) { openURL(page.url) }
             }
-            ForEach(subscription.sources, id: \.self) { ValueRow(label: "Mailbox", value: $0.mailbox) }
+            ForEach(subscription.mailboxes, id: \.self) { ValueRow(label: "Mailbox", value: $0) }
         }
     }
 

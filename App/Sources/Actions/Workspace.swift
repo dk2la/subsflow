@@ -26,6 +26,8 @@ final class Workspace {
     /// The entry of the review list the keyboard is on, by its `reviewID`.
     private(set) var focusedEntry: String?
     private var marked: Set<Subscription.ID> = []
+    /// Whether a click or tap on a Subscription selects it and doesn't open it.
+    private(set) var isSelecting = false
 
     struct PresentedDialog {
         let id = UUID()
@@ -38,7 +40,10 @@ final class Workspace {
     // MARK: What actions work on
 
     /// The Subscription or Usage-based Service shown in the detail.
-    var opened: UUID? { navigation.itemID }
+    var opened: UUID? {
+        // A link may lead to one that was merged into another.
+        navigation.itemID.map { library.subscriptions[$0]?.id ?? $0 }
+    }
 
     /// Whether anything is shown beside the list, or on top of it in one column. An item may be gone by now.
     var isShowingPage: Bool {
@@ -101,6 +106,16 @@ final class Workspace {
 
     // MARK: Moving around
 
+    /// What a click or tap on a row does.
+    func choose(_ id: UUID) {
+        guard isSelecting, library.subscriptions[id] != nil else { return open(id) }
+        endTextEditing()
+        (focused, showsFocus) = (id, false)
+        toggleSelected()
+    }
+
+    func startSelecting() { isSelecting = true }
+
     func open(_ id: UUID, showsFocus: Bool = false) {
         endTextEditing()
         (navigation.itemID, focused, isPeeking) = (id, id, false)
@@ -111,7 +126,7 @@ final class Workspace {
     func pageChanged() {
         isPeeking = false
         if let opened, focused != opened { (focused, showsFocus) = (opened, false) }
-        if isReviewing { (marked, focusedEntry) = ([], nil) }
+        if isReviewing { (marked, isSelecting, focusedEntry) = ([], false, nil) }
     }
 
     /// Moves to another row. `extending` also selects the Subscriptions passed, or deselects them on the way back.
@@ -151,11 +166,11 @@ final class Workspace {
 
     func selectAll() { marked = Set(visibleSubscriptions.map(\.id)) }
 
-    func clearSelection() { marked = [] }
+    func clearSelection() { (marked, isSelecting) = ([], false) }
 
     func setPeeking(_ peeking: Bool) { isPeeking = peeking && isOnRow }
 
-    var canGoBack: Bool { isPeeking || !marked.isEmpty || isShowingPage || !query.search.isEmpty }
+    var canGoBack: Bool { isPeeking || !marked.isEmpty || isSelecting || isShowingPage || !query.search.isEmpty }
 
     /// Leaves one thing at a time, the most temporary first.
     func goBack() {
@@ -163,8 +178,8 @@ final class Workspace {
             isPeeking = false
         } else if isListHidden {
             navigation.page = nil
-        } else if !marked.isEmpty {
-            marked = []
+        } else if !marked.isEmpty || isSelecting {
+            clearSelection()
         } else if isShowingPage {
             navigation.page = nil
         } else {

@@ -42,6 +42,11 @@ their suffixes change with each release. One CSS pixel is one point.
 - **Keyboard and selection.** Own choices: the ring around the row the keyboard is on (`primary` at 70%), the check
   mark and "3 selected" heading for selected rows, the peek panel (the menu surface, 480 × 560 px at most, or the
   lower 60% in one column) and the layout of the hotkey list.
+- **Selecting by touch.** Own choice: the button beside "Sort by" turns every category icon into a box, and a tap
+  then selects instead of opening, until the owner presses the cross. It also works with a mouse. With two selected,
+  the heading shows "Merge…".
+- **Merge dialog.** Own choice: a menu for each detail in which the two differ. It follows changes made while it is
+  open, such as by a Scan, and says so.
 - **Sync notice.** Own choice: below the list, only while the app isn't syncing.
 
 Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources/Licenses`.

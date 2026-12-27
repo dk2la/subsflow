@@ -57,6 +57,7 @@ extension Workspace {
         case .sawNotice: "Undo mark Notices as seen"
         case .filledInReceipt: "Undo filling in a Receipt"
         case .dismissed: "Undo dismissal"
+        case .merged: "Undo merge"
         case nil: "Undo"
         }
     }

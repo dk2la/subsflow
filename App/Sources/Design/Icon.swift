@@ -11,6 +11,7 @@ enum IconName: String {
     case filter = "list-filter"
     case keyboard
     case select = "square-check"
+    case unselected = "square"
     case state = "circle-dot"
     case undo = "undo-2"
     case close = "x"
@@ -20,6 +21,7 @@ enum IconName: String {
     case inbox
     case layers
     case mail
+    case merge
     case more = "ellipsis"
     case pencil
     case plus
