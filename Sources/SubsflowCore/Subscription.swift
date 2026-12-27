@@ -24,11 +24,16 @@ public struct SubscriptionDetails: Hashable, Sendable {
     /// Its next date is the day a Trial ends and the last usable day of a Cancelled Subscription.
     public var renewal: RenewalSchedule
     public var category: Category
+    public var cancellationLink: CancellationLink
 
-    public init(name: String, price: Money, renewal: RenewalSchedule, category: Category) {
+    public init(
+        name: String, price: Money, renewal: RenewalSchedule, category: Category,
+        cancellationLink: CancellationLink = .known
+    ) {
         self.name = name
         self.price = price
         self.renewal = renewal
         self.category = category
+        self.cancellationLink = cancellationLink
     }
 }

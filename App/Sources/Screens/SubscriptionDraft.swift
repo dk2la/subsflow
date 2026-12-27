@@ -12,6 +12,8 @@ struct SubscriptionDraft {
     var category: Category
     /// Chosen when adding. An edit doesn't change it.
     var state: SubscriptionState
+    /// What the owner typed as the cancellation link. Nil until they change it.
+    private var typedLink: String?
     private let today: CalendarDay
     /// Nil when adding.
     private let original: SubscriptionDetails?
@@ -40,20 +42,33 @@ struct SubscriptionDraft {
         nextRenewal = details.renewal.next
         category = details.category
         state = subscription.state
+        typedLink =
+            switch details.cancellationLink {
+            case .known: nil
+            case .own(let link): link.text
+            case .removed: ""
+            }
         self.today = today
         original = details
     }
 
     var currencies: [String] { Money.currencies(keeping: original?.price.currency) }
 
+    /// Follows the name until the owner changes it. A new name the app has no link for keeps the original one.
+    var cancellationLink: String {
+        get { typedLink ?? (CancellationLink.known.page(for: name) ?? original?.cancellationPage)?.text ?? "" }
+        set { if newValue != cancellationLink { typedLink = newValue } }
+    }
+
     /// What to save, or nil while something is missing or wrong.
     var details: SubscriptionDetails? {
-        guard let price, let interval else { return nil }
+        guard let price, let interval, let link else { return nil }
         // Starts from the original schedule, which knows more than its next date.
         var renewal = original?.renewal ?? RenewalSchedule(every: interval, next: nextRenewal)
         renewal.interval = interval
         renewal.next = nextRenewal
-        let details = SubscriptionDetails(name: name, price: price, renewal: renewal, category: category)
+        let details = SubscriptionDetails(
+            name: name, price: price, renewal: renewal, category: category, cancellationLink: link)
         return details.problems(today: today, replacing: original).isEmpty ? details : nil
     }
 
@@ -74,6 +89,10 @@ struct SubscriptionDraft {
         return details.problems(today: today, replacing: original).contains(.nextRenewal)
             ? "This is more than a year ago." : nil
     }
+
+    var cancellationLinkProblem: String? { link == nil ? "Enter a web address such as example.com/cancel." : nil }
+
+    private var link: CancellationLink? { CancellationLink(typed: cancellationLink, for: name) }
 
     private var price: Money? {
         // An untouched amount stays exactly as it is, even one that couldn't be typed here.
