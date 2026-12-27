@@ -16,7 +16,7 @@ extension Subsflow {
         let items = subscriptions.map(ExportedItem.init) + services.map(ExportedItem.init)
         return switch export {
         case .items: csv(header: ExportedItem.header, rows: items.map(\.row))
-        case .charges: csv(header: chargeHeader, rows: chargeRows(try await storage.charges(), for: items))
+        case .charges: csv(header: chargeHeader, rows: chargeRows(try await charges(), of: items))
         }
     }
 }
@@ -77,18 +77,18 @@ private struct ExportedItem {
 
 private let chargeHeader = ["Date", "Kind", "Name", "Amount", "Currency", "Status", "Category", "Mailbox"]
 
-/// Newest first. A Charge whose item can't be read is still there, without the item's details.
-private func chargeRows(_ charges: [Charge], for items: [ExportedItem]) -> [[CSVCell]] {
-    let items = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    return charges.sorted { ($0.day, $0.id) > ($1.day, $1.id) }.map { charge in
-        let item = items[charge.itemID]
-        return [
-            .text(charge.day.description), .text(item?.kind ?? ""), .text(item?.name ?? ""),
-            .number(charge.amount.amount.exportText), .text(charge.amount.currency),
-            .text(charge.status == .expected ? "Expected" : "Confirmed"), .text(item?.category ?? ""),
-            .text(item?.mailbox ?? ""),
-        ]
-    }
+/// Newest first, like the Charges in the app.
+private func chargeRows(_ history: ChargeHistory, of items: [ExportedItem]) -> [[CSVCell]] {
+    items.flatMap { item in history.of(item.id).map { (item, $0) } }
+        .sorted { ($0.1.day, $0.1.id) > ($1.1.day, $1.1.id) }
+        .map { item, charge in
+            [
+                .text(charge.day.description), .text(item.kind), .text(item.name),
+                .number(charge.amount.amount.exportText), .text(charge.amount.currency),
+                .text(charge.status == .expected ? "Expected" : "Confirmed"), .text(item.category),
+                .text(item.mailbox),
+            ]
+        }
 }
 
 extension Decimal {

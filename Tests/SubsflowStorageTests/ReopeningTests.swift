@@ -130,7 +130,7 @@ import Testing
     }
 }
 
-private struct OneEmail: Mailbox {
+struct OneEmail: Mailbox {
     let address = "owner@example.com"
 
     func headers(in range: DateInterval) -> [EmailHeader] {
@@ -144,7 +144,7 @@ private struct OneEmail: Mailbox {
     func text(of id: GmailMessageID) -> String? { "You paid €9.99" }
 }
 
-private actor CountingReader: ReceiptReader {
+actor CountingReader: ReceiptReader {
     private(set) var reads = 0
 
     func checkReady() {}

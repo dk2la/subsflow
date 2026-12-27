@@ -35,6 +35,7 @@ their suffixes change with each release. One CSS pixel is one point.
   Exporting is in the menu that adds things, because the list has no other general menu.
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
+- **Sync notice.** Own choice: below the list, only while the app isn't syncing.
 
 Icons are Lucide, as in T3 Code. Licences for Inter and Lucide are in `Resources/Licenses`.
 
@@ -58,4 +59,4 @@ xcodebuild -project Subsflow.xcodeproj -scheme Subsflow -destination 'generic/pl
 xcodebuild -project Subsflow.xcodeproj -scheme Subsflow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 ```
 
-The bundle id is a placeholder. Pass `SUBSFLOW_BUNDLE_ID=…` to `xcodebuild` to set the real one.
+The bundle id is a placeholder. Real values go in `Local.xcconfig`: see [docs/ICLOUD.md](../docs/ICLOUD.md).

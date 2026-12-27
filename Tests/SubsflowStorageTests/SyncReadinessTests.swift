@@ -1,0 +1,86 @@
+import CoreData
+import Foundation
+import SubsflowCore
+import SubsflowStorage
+import SwiftData
+import Testing
+
+/// What syncing asks of the store itself.
+@Suite final class SyncReadinessTests {
+    private let folder = URL.temporaryDirectory.appending(path: "subsflow-tests-\(UUID().uuidString)")
+    private var store: URL { folder.appending(path: "Subsflow.store") }
+
+    deinit { try? FileManager.default.removeItem(at: folder) }
+
+    /// Otherwise the store wouldn't open once syncing is on. See Apple's "Creating a Core Data model for CloudKit".
+    @Test func iCloudCanHoldEveryModel() throws {
+        for entity in Schema(SwiftDataStorage.models).entities {
+            #expect(entity.uniquenessConstraints.isEmpty, "\(entity.name) has a unique property")
+            for attribute in entity.attributes {
+                let isAllowed = attribute.isOptional || attribute.defaultValue != nil
+                #expect(isAllowed, "\(entity.name).\(attribute.name) needs a default")
+            }
+            for relationship in entity.relationships {
+                #expect(relationship.isOptional, "\(entity.name).\(relationship.name) must be optional")
+            }
+        }
+    }
+
+    /// Only extracted details may reach iCloud. Whoever adds a property here has checked that it is no password, key
+    /// or email text.
+    @Test func onlyKnownPropertiesSync() throws {
+        let properties = Dictionary(
+            uniqueKeysWithValues: Schema(SwiftDataStorage.models).entities.map { ($0.name, Set($0.attributes.map(\.name))) })
+        let sync: Set = ["writer", "saved", "removed"]
+        #expect(
+            properties == [
+                "StoredSubscription": sync.union([
+                    "id", "name", "amount", "currency", "intervalCount", "intervalUnit", "nextRenewal",
+                    "renewalDayOfMonth", "category", "state", "cancellationLink",
+                ]),
+                "StoredUsageBasedService": sync.union(["id", "name", "category"]),
+                "StoredCharge": sync.union(["id", "itemID", "day", "amount", "currency", "status"]),
+                "StoredScannedEmail": sync.union(["mailbox", "emailID", "outcome"]),
+            ])
+    }
+
+    @Test func aStoreFromBeforeSyncingStillOpens() async throws {
+        let id = UUID()
+        try makeStoreFromBeforeSyncing(with: id)
+        func open() throws -> Subsflow {
+            let now = CalendarDay("2027-01-10")!.date
+            return Subsflow(
+                reader: CountingReader(), storage: try SwiftDataStorage(url: store), now: { now }, timeZone: { .gmt })
+        }
+
+        let old = try #require(try await open().subscriptions()[id])
+        #expect(old.details.name == "Rent")
+        #expect(old.details.price == Money(850, "EUR"))
+
+        try await open().changeState(of: id, to: .cancelled)
+        #expect(try await open().subscriptions().matching().map(\.state) == [.cancelled])
+    }
+
+    private func makeStoreFromBeforeSyncing(with id: UUID) throws {
+        let current = NSManagedObjectModel.makeManagedObjectModel(for: SwiftDataStorage.models)!
+        let model = current.copy() as! NSManagedObjectModel
+        for entity in model.entities {
+            entity.properties.removeAll { ["writer", "removed"].contains($0.name) }
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+        let file = try coordinator.addPersistentStore(
+            ofType: NSSQLiteStoreType, configurationName: nil, at: store,
+            options: [NSPersistentHistoryTrackingKey: true])
+        let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        let rent = NSEntityDescription.insertNewObject(forEntityName: "StoredSubscription", into: context)
+        rent.setValuesForKeys([
+            "id": id, "saved": Date(), "name": "Rent", "amount": "850", "currency": "EUR", "intervalCount": 1,
+            "intervalUnit": "month", "nextRenewal": "2027-01-31", "renewalDayOfMonth": 31, "category": "home",
+            "state": "active",
+        ])
+        try context.save()
+        try coordinator.remove(file)
+    }
+}
