@@ -13,7 +13,9 @@ public actor SwiftDataStorage: Storage {
     public init(url: URL) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let schema = Schema([StoredSubscription.self, StoredCharge.self, StoredScannedEmail.self])
+        let schema = Schema([
+            StoredSubscription.self, StoredUsageBasedService.self, StoredCharge.self, StoredScannedEmail.self,
+        ])
         // Without `.none`, SwiftData would start syncing by itself as soon as the app has an iCloud container.
         let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
         self.init(modelContainer: try ModelContainer(for: schema, configurations: configuration))
