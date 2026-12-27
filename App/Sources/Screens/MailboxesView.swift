@@ -10,7 +10,7 @@ struct MailboxesView: View {
     private var scans: Scans { library.scans }
 
     var body: some View {
-        ScreenLayout(screen: .mailboxes, back: back) {
+        PageLayout(title: Screen.mailboxes.name, back: back) {
             Button { workspace.connectMailbox() } label: {
                 Icon(.plus)
                 Text("Connect")
@@ -31,7 +31,7 @@ struct MailboxesView: View {
             }
             if let problem = library.problem { ProblemText(text: problem) }
             ForEach(scans.leftovers, id: \.self) { leftover in
-                LeftoverNotice(leftover: leftover) { scans.dismiss(leftover) }
+                LeftoverAccessNote(leftover: leftover) { scans.dismiss(leftover) }
             }
             if scans.mailboxes.isEmpty {
                 NoteText(text: "No Mailboxes yet. Connect one to find Subscriptions in its Receipts.")
@@ -73,7 +73,6 @@ private struct MailboxRow: View {
     let stop: () -> Void
     let connect: (ConnectionKind) -> Void
     let menu: [MenuEntry]
-    @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -98,8 +97,7 @@ private struct MailboxRow: View {
                 }
             }
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 8)
+        .rowPadding(vertical: 8)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
     }
 

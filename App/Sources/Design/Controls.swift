@@ -77,6 +77,30 @@ struct ThemeSelect: View {
     }
 }
 
+/// A muted explanation.
+struct NoteText: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .textStyle(.small)
+            .foregroundStyle(ThemeColor.mutedForeground)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A link to a page of a provider.
+struct PageLink: View {
+    let title: String
+    let page: URL
+
+    var body: some View {
+        Link(title, destination: page)
+            .textStyle(.small, .medium)
+            .foregroundStyle(ThemeColor.primary)
+    }
+}
+
 /// What is wrong with a field or a dialog.
 struct ProblemText: View {
     let text: String
@@ -121,7 +145,6 @@ struct RowGroup<Rows: View>: View {
 struct ValueRow: View {
     let label: String
     let value: String
-    @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
@@ -135,8 +158,7 @@ struct ValueRow: View {
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 12)
+        .rowPadding()
         .accessibilityElement(children: .combine)
     }
 }

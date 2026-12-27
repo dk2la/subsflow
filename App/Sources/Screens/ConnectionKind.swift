@@ -76,44 +76,11 @@ struct ConnectionChoice: View {
     var body: some View {
         VStack(spacing: 8) {
             ForEach(ConnectionKind.allCases, id: \.self) { option in
-                Button { kind = option } label: { OptionCard(kind: option, isSelected: kind == option) }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(kind == option ? [.isButton, .isSelected] : .isButton)
+                OptionCard(
+                    title: option.name, detail: option.holder, explanation: option.needs, isSelected: kind == option
+                ) { kind = option }
             }
         }
-    }
-}
-
-private struct OptionCard: View {
-    let kind: ConnectionKind
-    let isSelected: Bool
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.large)
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(kind.name)
-                    .textStyle(.small, .medium)
-                    .foregroundStyle(ThemeColor.foreground)
-                Text(kind.holder)
-                    .textStyle(.extraSmall, .medium)
-                    .foregroundStyle(ThemeColor.foreground)
-                Text(kind.needs)
-                    .textStyle(.extraSmall)
-                    .foregroundStyle(ThemeColor.mutedForeground)
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            Icon(.check)
-                .foregroundStyle(ThemeColor.primary)
-                .opacity(isSelected ? 1 : 0)
-        }
-        .padding(12)
-        .background(ThemeColor.fieldSurface, in: shape)
-        .overlay { shape.strokeBorder(isSelected ? ThemeColor.primary : .input) }
-        .contentShape(shape)
     }
 }
 
@@ -143,7 +110,7 @@ struct OldAccessNote: View {
 }
 
 /// Tells about access that is no longer used but couldn't be given up.
-struct LeftoverNotice: View {
+struct LeftoverAccessNote: View {
     let leftover: LeftoverAccess
     let dismiss: () -> Void
 
@@ -164,16 +131,5 @@ struct LeftoverNotice: View {
                 .buttonStyle(.theme(.outline, size: .small))
                 .padding(.top, 4)
         }
-    }
-}
-
-struct PageLink: View {
-    let title: String
-    let page: URL
-
-    var body: some View {
-        Link(title, destination: page)
-            .textStyle(.small, .medium)
-            .foregroundStyle(ThemeColor.primary)
     }
 }

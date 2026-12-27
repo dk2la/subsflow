@@ -5,7 +5,6 @@ import SwiftUI
 struct ChargeRows: View {
     let charges: [Charge]
     let confirm: (Charge.ID) -> Void
-    @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -14,8 +13,7 @@ struct ChargeRows: View {
                     Text("No Charges yet")
                         .textStyle(.small)
                         .foregroundStyle(ThemeColor.mutedForeground)
-                        .padding(.horizontal, isCompact ? 12 : 16)
-                        .padding(.vertical, 12)
+                        .rowPadding()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(charges) { charge in
@@ -35,7 +33,6 @@ struct ChargeRows: View {
 private struct ChargeRow: View {
     let charge: Charge
     let confirm: () -> Void
-    @Environment(\.isCompactLayout) private var isCompact
 
     private var isExpected: Bool { charge.status == .expected }
 
@@ -61,8 +58,7 @@ private struct ChargeRow: View {
                 .monospacedDigit()
                 .foregroundStyle(isExpected ? ThemeColor.mutedForeground : .foreground)
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 8)
+        .rowPadding(vertical: 8)
         .frame(minHeight: 52)
     }
 }

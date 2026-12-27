@@ -2,7 +2,7 @@ import SubsflowCore
 import SwiftUI
 
 /// Says below the list that changes don't reach the owner's other devices, and why.
-struct SyncNotice: View {
+struct SyncProblem: View {
     let reason: SyncStatus.Reason
 
     var body: some View {

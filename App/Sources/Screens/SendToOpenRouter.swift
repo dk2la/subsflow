@@ -5,7 +5,6 @@ import SwiftUI
 struct SendToOpenRouter: View {
     let receipt: UnreadableReceipt
     @Environment(Library.self) private var library
-    @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
         let isSending = library.openRouter.sending.contains(receipt.link)
@@ -17,7 +16,7 @@ struct SendToOpenRouter: View {
                 .accessibilityLabel("Send \(receipt.subject) to OpenRouter")
                 .help("Sends only this email")
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
+        .rowPadding(vertical: 0)
         .padding(.bottom, 12)
     }
 }

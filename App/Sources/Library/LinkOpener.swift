@@ -5,7 +5,7 @@ import AppKit
 #endif
 
 /// Opens the app's own links from places that have no window, such as a reminder. Links from other places, such as
-/// widgets, reach `ShellView` through the system.
+/// widgets, reach a window through `onOpenURL` in `SubsflowApp`.
 @Observable
 final class LinkOpener {
     /// A link that no window has shown yet.

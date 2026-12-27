@@ -12,39 +12,21 @@ struct SubscriptionDetailView: View {
     private var details: SubscriptionDetails { subscription.details }
 
     var body: some View {
-        VStack(spacing: 0) {
-            TopBar(isLeading: back != nil) {
-                if let back {
-                    Button(action: back) { Icon(.back) }
-                        .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
-                        .accessibilityLabel("Back")
-                }
-                Text(details.name)
-                    .textStyle(.small, .medium)
-                    .foregroundStyle(ThemeColor.foreground)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                ThemeMenu(entries: menuEntries) { Icon(.more) }
-                    .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
-                    .accessibilityLabel("More actions")
+        PageLayout(title: details.name, isHeading: false, back: back) {
+            ThemeMenu(entries: menuEntries) { Icon(.more) }
+                .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                .accessibilityLabel("More actions")
+        } content: {
+            summary
+            NoticeRows(notices: library.notices(of: subscription.id)) { id in
+                workspace.attempt { try await library.markSeen([id]) }
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    summary
-                    NoticeRows(notices: library.notices(of: subscription.id)) { id in
-                        workspace.attempt { try await library.markSeen([id]) }
-                    }
-                    detailRows
-                    SubscriptionReminderRows(subscription: subscription) { timing in
-                        workspace.attempt { try await library.setReminder(of: subscription.id, to: timing) }
-                    }
-                    ChargeRows(charges: library.charges.of(subscription.id)) { id in
-                        workspace.attempt { try await library.confirmCharge(id) }
-                    }
-                }
-                .padding(20)
-                .frame(maxWidth: Metrics.contentMaxWidth)
-                .frame(maxWidth: .infinity)
+            detailRows
+            SubscriptionReminderRows(subscription: subscription) { timing in
+                workspace.attempt { try await library.setReminder(of: subscription.id, to: timing) }
+            }
+            ChargeRows(charges: library.charges.of(subscription.id)) { id in
+                workspace.attempt { try await library.confirmCharge(id) }
             }
         }
     }

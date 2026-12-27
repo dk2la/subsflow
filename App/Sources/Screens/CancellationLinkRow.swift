@@ -5,7 +5,6 @@ import SwiftUI
 struct CancellationLinkRow: View {
     let page: WebLink
     let open: () -> Void
-    @Environment(\.isCompactLayout) private var isCompact
 
     var body: some View {
         HStack(spacing: 12) {
@@ -24,7 +23,6 @@ struct CancellationLinkRow: View {
                 .fixedSize()
                 .accessibilityLabel("Open cancellation page")
         }
-        .padding(.horizontal, isCompact ? 12 : 16)
-        .padding(.vertical, 8)
+        .rowPadding(vertical: 8)
     }
 }
