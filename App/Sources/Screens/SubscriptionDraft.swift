@@ -9,7 +9,14 @@ struct SubscriptionDraft {
     var intervalCount: String
     var intervalUnit: RenewalInterval.Unit
     var nextRenewal: CalendarDay
-    var category: Category
+    /// Follows the name while confirming, until the owner chooses one.
+    var category: Category {
+        get { chosenCategory ?? .suggested(for: name, kind: kind) }
+        set { chosenCategory = newValue }
+    }
+    private var chosenCategory: Category?
+    /// Chosen when confirming. Otherwise it is always a Subscription.
+    var kind = ReceiptItem.Kind.subscription
     /// Chosen when adding. An edit doesn't change it.
     var state: SubscriptionState
     /// What the owner typed as the cancellation link. Nil until they change it.
@@ -30,7 +37,7 @@ struct SubscriptionDraft {
         intervalCount = "1"
         intervalUnit = .month
         nextRenewal = today
-        self.category = category
+        chosenCategory = category
         state = .active
         self.today = today
         original = nil
@@ -45,7 +52,7 @@ struct SubscriptionDraft {
         intervalCount = String(details.renewal.interval.count)
         intervalUnit = details.renewal.interval.unit
         nextRenewal = details.renewal.next
-        category = details.category
+        chosenCategory = details.category
         state = subscription.state
         typedLink =
             switch details.cancellationLink {
@@ -59,15 +66,16 @@ struct SubscriptionDraft {
     }
 
     /// What the Receipts say, with everything they leave out still to be filled in.
-    init(confirming suggested: FindingDetails, category: Category, today: CalendarDay) {
+    /// - Parameter kind: what it was read as.
+    init(confirming suggested: FindingDetails, kind: ReceiptItem.Kind, today: CalendarDay) {
         name = suggested.name
         amount = suggested.price.map { Self.text($0.amount) } ?? ""
-        currency = suggested.price?.currency ?? Money.currencies(keeping: nil)[0]
+        currency = suggested.price?.currency ?? ""
         intervalCount = suggested.interval.map { String($0.count) } ?? ""
         intervalUnit = suggested.interval?.unit ?? .month
         nextRenewal = suggested.renewal?.next ?? today
         needsNextRenewal = suggested.renewal == nil
-        self.category = category
+        self.kind = kind
         state = suggested.state
         self.today = today
         original = nil
@@ -84,7 +92,7 @@ struct SubscriptionDraft {
 
     /// What to save, or nil while something is missing or wrong.
     var details: SubscriptionDetails? {
-        guard let price, let interval, let link, !needsNextRenewal else { return nil }
+        guard let price, isCurrencyKnown, let interval, let link, !needsNextRenewal else { return nil }
         // Starts from the original schedule, which knows more than its next date.
         var renewal = original?.renewal ?? suggested?.renewal ?? RenewalSchedule(every: interval, next: nextRenewal)
         renewal.interval = interval
@@ -94,6 +102,32 @@ struct SubscriptionDraft {
         return details.problems(today: today, replacing: original).isEmpty ? details : nil
     }
 
+    /// The same for a Usage-based Service. The amount may be left empty if the Receipts don't give one.
+    var usageDetails: (details: UsageBasedServiceDetails, amount: Money?)? {
+        let details = UsageBasedServiceDetails(name: name, category: category)
+        guard details.problems.isEmpty else { return nil }
+        if amount.isEmpty { return isAmountOptional ? (details, nil) : nil }
+        guard let price, price.amount > 0, isCurrencyKnown else { return nil }
+        return (details, price)
+    }
+
+    var canSave: Bool { kind == .usageBased ? usageDetails != nil : details != nil }
+
+    /// Whether the currency is typed, because the Receipts can have any, instead of chosen.
+    var typesCurrency: Bool { suggested != nil }
+
+    var currencyProblem: String? { currency.isEmpty || isCurrencyKnown ? nil : "Enter a code such as THB." }
+
+    /// What the Receipts gave stays as it is.
+    private var isCurrencyKnown: Bool {
+        !typesCurrency || currency == suggested?.price?.currency || Money.currency(typed: currency) != nil
+    }
+
+    /// Whether the Receipts were read. Otherwise everything is filled in by hand, and no detail is marked as missing.
+    private var wasRead: Bool { suggested.map { !$0.name.isEmpty } ?? false }
+    private var isAmountOptional: Bool { wasRead && suggested?.price == nil }
+    var isRenewalMissing: Bool { needsNextRenewal && wasRead }
+
     /// Starts from the day the Receipts point to at the entered interval, or else from today.
     mutating func chooseNextRenewal() {
         nextRenewal = interval.flatMap { suggested?.renewal(every: $0) }?.next ?? today
@@ -101,8 +135,8 @@ struct SubscriptionDraft {
     }
 
     /// Whether the Receipts leave out the price or the interval, and it is still to be filled in.
-    var isPriceMissing: Bool { suggested != nil && suggested?.price == nil && amount.isEmpty }
-    var isIntervalMissing: Bool { suggested != nil && suggested?.interval == nil && intervalCount.isEmpty }
+    var isPriceMissing: Bool { wasRead && suggested?.price == nil && amount.isEmpty }
+    var isIntervalMissing: Bool { wasRead && suggested?.interval == nil && intervalCount.isEmpty }
 
     /// Nothing to say while the field is still empty: Save is off anyway.
     var amountProblem: String? {
@@ -128,9 +162,11 @@ struct SubscriptionDraft {
 
     private var price: Money? {
         // An untouched amount stays exactly as it is, even one that couldn't be typed here.
-        if let knownPrice, amount == Self.text(knownPrice.amount) { return Money(knownPrice.amount, currency) }
-        return Money.amount(typed: amount).map { Money($0, currency) }
+        if let knownPrice, amount == Self.text(knownPrice.amount) { return Money(knownPrice.amount, code) }
+        return Money.amount(typed: amount).map { Money($0, code) }
     }
+
+    private var code: String { typesCurrency ? Money.currency(typed: currency) ?? currency : currency }
 
     private var knownPrice: Money? { original?.price ?? suggested?.price }
 

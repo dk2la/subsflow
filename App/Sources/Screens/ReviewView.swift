@@ -6,13 +6,16 @@ struct ReviewView: View {
     let back: (() -> Void)?
     @Environment(Library.self) private var library
     @State private var confirming: Finding?
+    @State private var fillingIn: UnreadableReceipt?
+    /// Why the last dismissal failed.
+    @State private var problem: String?
 
     private var scans: Scans { library.scans }
 
     var body: some View {
         ScreenLayout(screen: .review, back: back) {
         } content: {
-            if let problem = library.problem { ProblemText(text: problem) }
+            if let problem = problem ?? library.problem { ProblemText(text: problem) }
             if scans.reviewCount == 0 {
                 NoteText(
                     text: scans.mailboxes.isEmpty
@@ -24,7 +27,8 @@ struct ReviewView: View {
                     ForEach(scans.findings) { finding in
                         ReviewRow(
                             title: finding.service, summary: summary(finding), mailbox: finding.mailbox,
-                            date: finding.latest.date, link: finding.latest.link, confirm: { confirming = finding })
+                            date: finding.latest.date, link: finding.latest.link,
+                            confirm: { confirming = finding }, dismiss: { dismiss { try await scans.dismiss(finding) } })
                     }
                 }
             }
@@ -34,26 +38,44 @@ struct ReviewView: View {
                         ReviewRow(
                             title: receipt.subject.isEmpty ? "No subject" : receipt.subject,
                             summary: "\(receipt.sender)\n\(receipt.reason)", mailbox: receipt.mailbox,
-                            date: receipt.date, link: receipt.link, confirm: nil)
+                            date: receipt.date, link: receipt.link, confirmTitle: "Fill in…",
+                            confirm: { fillingIn = receipt }, dismiss: { dismiss { try await scans.dismiss(receipt) } })
                     }
                 }
             }
         }
-        .themeDialog(isPresented: confirming != nil) {
+        .themeDialog(isPresented: confirming != nil || fillingIn != nil) {
             if let finding = confirming {
-                switch finding.kind {
-                case .usageBased:
-                    UsageBasedServiceDialog(
-                        confirming: finding, save: { try await scans.confirm(finding.id, as: $0) },
-                        close: { confirming = nil })
-                case .subscription, .oneTime:
-                    SubscriptionDialog(
-                        confirming: finding,
-                        draft: SubscriptionDraft(
-                            confirming: scans.details(of: finding), category: .entertainment, today: library.today),
-                        save: { try await scans.confirm(finding.id, as: $0, state: $1) },
-                        close: { confirming = nil })
-                }
+                SubscriptionDialog(
+                    confirming: finding,
+                    draft: SubscriptionDraft(
+                        confirming: scans.details(of: finding), kind: finding.kind, today: library.today),
+                    save: { try await scans.confirm(finding.id, as: $0, state: $1) },
+                    saveUsage: { try await scans.confirm(finding.id, as: $0, amount: $1) },
+                    close: { confirming = nil })
+            } else if let receipt = fillingIn {
+                SubscriptionDialog(
+                    fillingIn: receipt,
+                    draft: SubscriptionDraft(
+                        confirming: scans.details(of: receipt), kind: .subscription, today: library.today),
+                    save: { try await scans.confirm(receipt, as: $0, state: $1) },
+                    saveUsage: { details, amount in
+                        // The dialog asks for the amount, because nothing was read.
+                        guard let amount else { return }
+                        try await scans.confirm(receipt, as: details, amount: amount)
+                    },
+                    close: { fillingIn = nil })
+            }
+        }
+    }
+
+    private func dismiss(_ work: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await work()
+                problem = nil
+            } catch {
+                problem = error.localizedDescription
             }
         }
     }
@@ -78,8 +100,9 @@ private struct ReviewRow: View {
     let mailbox: String
     let date: Date
     let link: URL
-    /// Nil if there is nothing to confirm yet.
-    let confirm: (() -> Void)?
+    var confirmTitle = "Confirm…"
+    let confirm: () -> Void
+    let dismiss: () -> Void
     @Environment(\.openURL) private var openURL
     @Environment(\.isCompactLayout) private var isCompact
 
@@ -106,11 +129,13 @@ private struct ReviewRow: View {
                 .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
                 .accessibilityLabel("Open the original email of \(title)")
                 .help("Open the original email in Gmail")
-            if let confirm {
-                Button("Confirm…", action: confirm)
-                    .buttonStyle(.theme(.outline, size: .small))
-                    .accessibilityLabel("Confirm \(title)")
-            }
+            Button(action: dismiss) { Icon(.close) }
+                .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                .accessibilityLabel("Dismiss \(title)")
+                .help("Dismiss")
+            Button(confirmTitle, action: confirm)
+                .buttonStyle(.theme(.outline, size: .small))
+                .accessibilityLabel("\(confirmTitle) \(title)")
         }
         .padding(.horizontal, isCompact ? 12 : 16)
         .padding(.vertical, 8)

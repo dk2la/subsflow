@@ -230,7 +230,6 @@ import Testing
         let finding = try #require(try await core.findings().first)
         let details = UsageBasedServiceDetails(name: "Streamly", category: .work)
 
-        await #expect(throws: FindingError.notFound) { try await core.confirm(finding.id, as: .sample()) }
         let added = try await core.confirm(finding.id, as: details)
 
         #expect(try await core.usageBasedServices().matching() == [added])
