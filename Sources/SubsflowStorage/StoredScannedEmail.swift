@@ -33,27 +33,16 @@ final class StoredScannedEmail: SyncedRecord {
         let confirmed = (try? JSONDecoder().decode(Set<Finding.ID>.self, from: confirmed)) ?? []
         return ScannedEmail(EmailReference(mailbox, id), outcome: outcome, confirmed: confirmed)
     }
-
-    /// What the owner confirmed or filled in on one device counts, however another one reads the email. And if one device
-    /// could read it, it needs no review because another one couldn't.
-    var standing: Standing {
-        guard !removed else { return .usual }
-        guard let email, case .receipts = email.outcome else { return .givesWay }
-        return email.isConfirmed ? .confirmed : .usual
-    }
 }
 
 extension SwiftDataStorage {
     /// Leaves out records that can't be understood, so their emails are read again.
     public func scannedEmails() throws -> [ScannedEmail] {
-        let records = try modelContext.fetch(FetchDescriptor<StoredScannedEmail>())
+        let records = try modelContext.fetch(FetchDescriptor<StoredScannedEmail>()).filter { !$0.removed }
+        let sources = try subscriptions().flatMap(\.sources) + usageBasedServices().compactMap(\.source)
+        let tracked = Set(sources.map(\.findingID))
         return Dictionary(grouping: records, by: \.key).values.compactMap { readings in
-            guard let current = readings.current, var email = current.email else { return nil }
-            // Each device may have confirmed what it read, before it knew of the other.
-            for other in readings.sorted(by: { $0.wins(over: $1) }) where other.standing == .confirmed && other !== current {
-                if let other = other.email { email.add(confirmedIn: other) }
-            }
-            return email
+            ScannedEmail.counting(readings.sorted { $0.wins(over: $1) }.compactMap(\.email), tracked: tracked)
         }
     }
 

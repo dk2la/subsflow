@@ -118,6 +118,30 @@ import Testing
         #expect(try await mac.open(on: "2026-12-26").findings() == [finding])
     }
 
+    /// The phone reads a later Receipt as something else than the Mac does. Neither reading was confirmed.
+    @Test(arguments: [ReceiptItem.Kind.subscription, .usageBased], [true, false])
+    func aReadingThatMatchesATrackedItemCounts(kind: ReceiptItem.Kind, phoneIsLast: Bool) async throws {
+        func item(_ name: String) -> ReceiptItem { ReceiptItem(service: name, kind: kind, price: Money(9.99, "EUR")) }
+        try await scan(phone, as: [item("Streamly")])
+        let core = try phone.open(on: "2026-12-26")
+        let finding = try #require(try await core.findings().first)
+        let id =
+            kind == .subscription
+            ? try await core.confirm(finding.id, as: streamly).id
+            : try await core.confirm(finding.id, as: UsageBasedServiceDetails(name: "Streamly", category: .work)).id
+        try iCloud.sync(phone, mac)
+        for (device, name) in [(phone, "Streamly"), (mac, "Streamly Plus")].sorted(by: { a, _ in (a.0 === phone) != phoneIsLast }) {
+            try await scan(device, as: [item(name)], email: 2, on: "2027-01-26")
+        }
+        try sync(phoneIsLast: phoneIsLast)
+
+        for device in [phone, mac] {
+            let core = try device.open(on: "2027-01-27")
+            #expect(try await core.charges().of(id).map(\.status) == [.confirmed, .confirmed])
+            #expect(try await core.findings().isEmpty)
+        }
+    }
+
     // MARK: Sender and subject
 
     /// They are kept only while the owner needs them to recognise the Receipt. Each device forgets its own at its next Scan.

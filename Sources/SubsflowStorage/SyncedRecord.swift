@@ -25,8 +25,6 @@ enum Standing: Int {
     /// The app worked it out by itself, and any other record knows better.
     case givesWay
     case usual
-    /// The owner confirmed what the app worked out.
-    case confirmed
 }
 
 extension SyncedRecord {

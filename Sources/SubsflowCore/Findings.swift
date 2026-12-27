@@ -11,17 +11,19 @@ public struct Receipt: Hashable, Sendable, Codable {
     var filledIn: Bool?
     /// When the email arrived. Nil in one read before this was kept.
     var received: Date?
+    /// The day that was for the owner. Kept, so that it stays the same on every device and wherever the owner goes.
+    var receivedDay: CalendarDay?
 
     public var email: EmailReference { EmailReference(mailbox, emailID) }
 
     /// Opens the original email in Gmail.
     public var link: URL { email.link }
 
-    /// Whether the email only says that something will be charged. It came at least a whole day before noon UTC of the
-    /// day it names, so that day hadn't begun yet, not even far east of UTC.
+    /// Whether the email only says that something will be charged: the day it names hadn't begun yet for the owner when it
+    /// came. Early in the morning far east of UTC it had, although it was still the day before in UTC.
     var isAnnouncement: Bool {
-        guard let received else { return false }
-        return CalendarDay(date, in: .gmt).date.timeIntervalSince(received) >= 86_400
+        guard let day = receivedDay ?? received.map({ CalendarDay($0, in: .gmt) }) else { return false }
+        return day < CalendarDay(date, in: .gmt)
     }
 
     /// The day it is for. One that the email names is the same wherever the owner is.
@@ -32,6 +34,7 @@ public struct Receipt: Hashable, Sendable, Codable {
         var receipt = self
         (receipt.date, receipt.item.date) = (day.date, day.date)
         receipt.received = received.map { max($0, day.date) }
+        receipt.receivedDay = receivedDay.map { max($0, day) }
         return receipt
     }
 

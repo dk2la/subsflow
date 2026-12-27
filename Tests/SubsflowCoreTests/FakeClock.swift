@@ -14,6 +14,8 @@ final class FakeClock: Sendable {
         time.withLock { $0 = CalendarDay.on(day).date.addingTimeInterval(Double(hour - 12) * 3600) }
     }
 
+    func set(_ time: Date) { self.time.withLock { $0 = time } }
+
     func core(_ storage: InMemoryStorage = InMemoryStorage(), timeZone: String = "GMT") -> Subsflow {
         Subsflow(
             reader: FakeReader(), storage: storage, now: { self.now }, timeZone: { TimeZone(identifier: timeZone)! })
