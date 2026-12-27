@@ -5,7 +5,7 @@ import SwiftData
 /// A Subscription as it is stored. Released property names and meanings must not change, because CloudKit
 /// only allows adding to them.
 @Model
-final class StoredSubscription: SyncedRecord, StoresSources {
+final class StoredSubscription: SyncedRecord, StoresSource {
     var id = UUID()
     var writer = ""
     var saved = Date.distantPast
@@ -31,6 +31,7 @@ final class StoredSubscription: SyncedRecord, StoresSources {
     var sourceFinding = ""
     var sourceCorrection = Data()
     var sourceDismissedUntil: Date?
+    /// Any others that a merge added, as JSON. Empty if there are none.
     var otherSources = Data()
     /// The last day the owner decided each of these, such as `2027-01-31`.
     var priceDecided = ""

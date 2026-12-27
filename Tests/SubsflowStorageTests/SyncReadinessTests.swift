@@ -43,7 +43,7 @@ import Testing
                     "sourceDismissedUntil",
                 ]),
                 "StoredUsageBasedService": sync.union([
-                    "id", "name", "category", "sourceMailbox", "sourceFinding", "sourceCorrection", "otherSources",
+                    "id", "name", "category", "sourceMailbox", "sourceFinding", "sourceCorrection",
                     "sourceDismissedUntil",
                 ]),
                 "StoredSeenNotice": sync.union(["id"]),
@@ -72,6 +72,22 @@ import Testing
         #expect(try await open().subscriptions().matching().map(\.state) == [.cancelled])
     }
 
+    /// Usage-based Services could have several sources once.
+    @Test func aStoreWithAPropertyThatIsGoneStillOpens() async throws {
+        let current = NSManagedObjectModel.makeManagedObjectModel(for: SwiftDataStorage.models)!
+        let model = current.copy() as! NSManagedObjectModel
+        let gone = NSAttributeDescription()
+        (gone.name, gone.attributeType, gone.defaultValue) = ("otherSources", .binaryDataAttributeType, Data())
+        model.entitiesByName["StoredUsageBasedService"]!.properties.append(gone)
+        let id = UUID()
+        try makeStore(model, entity: "StoredUsageBasedService", [
+            "id": id, "saved": Date(), "name": "Nimbus", "category": "work", "otherSources": Data("[]".utf8),
+            "sourceMailbox": "owner@example.com", "sourceFinding": "nimbus|usageBased|owner@example.com",
+        ])
+        let service = try #require(try await SwiftDataStorage(url: store).usageBasedServices().first)
+        #expect(service.id == id && service.details.name == "Nimbus" && service.mailboxes == ["owner@example.com"])
+    }
+
     private func makeStoreFromBeforeSyncing(with id: UUID) throws {
         let current = NSManagedObjectModel.makeManagedObjectModel(for: SwiftDataStorage.models)!
         let model = current.copy() as! NSManagedObjectModel
@@ -85,6 +101,15 @@ import Testing
             ]
             entity.properties.removeAll { added.contains($0.name) }
         }
+        try makeStore(model, entity: "StoredSubscription", [
+            "id": id, "saved": Date(), "name": "Rent", "amount": "850", "currency": "EUR", "intervalCount": 1,
+            "intervalUnit": "month", "nextRenewal": "2027-01-31", "renewalDayOfMonth": 31, "category": "home",
+            "state": "active",
+        ])
+    }
+
+    /// A store of an earlier version with one record in it.
+    private func makeStore(_ model: NSManagedObjectModel, entity: String, _ values: [String: Any]) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
         let file = try coordinator.addPersistentStore(
@@ -93,12 +118,7 @@ import Testing
         let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
         context.persistentStoreCoordinator = coordinator
         try context.performAndWait {
-            let rent = NSEntityDescription.insertNewObject(forEntityName: "StoredSubscription", into: context)
-            rent.setValuesForKeys([
-                "id": id, "saved": Date(), "name": "Rent", "amount": "850", "currency": "EUR", "intervalCount": 1,
-                "intervalUnit": "month", "nextRenewal": "2027-01-31", "renewalDayOfMonth": 31, "category": "home",
-                "state": "active",
-            ])
+            NSEntityDescription.insertNewObject(forEntityName: entity, into: context).setValuesForKeys(values)
             try context.save()
         }
         try coordinator.remove(file)

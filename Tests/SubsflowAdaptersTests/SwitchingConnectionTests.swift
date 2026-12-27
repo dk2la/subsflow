@@ -36,7 +36,7 @@ import Testing
                 ),
             ])
         return IMAPMailbox(
-            address: "owner@example.com", password: AppPassword("abcdefghijklmnop"), transport: { server })
+            address: "owner@example.com", password: Secret("abcdefghijklmnop"), transport: { server })
     }
 
     private var composio: ComposioMailbox {

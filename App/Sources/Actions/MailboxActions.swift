@@ -71,9 +71,18 @@ extension Workspace {
 
     func enterComposioKey() {
         present { [self] in
-            ComposioKeyDialog(isReplacing: library.scans.hasComposioKey, close: self.dismiss)
+            ComposioKeyDialog(
+                isReplacing: library.scans.hasComposioKey,
+                save: { key in
+                    try await self.library.scans.saveComposioKey(key)
+                    self.dismiss()
+                }, close: self.dismiss)
         }
     }
 
-    func removeComposioKey() { present { [self] in RemoveComposioKeyDialog(close: self.dismiss) } }
+    func removeComposioKey() {
+        present { [self] in
+            RemoveComposioKeyDialog(remove: self.library.scans.removeComposioKey, close: self.dismiss)
+        }
+    }
 }

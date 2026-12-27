@@ -58,7 +58,7 @@ struct SubscriptionDraft {
     init(editing subscription: Subscription, today: CalendarDay) {
         let details = subscription.details
         name = details.name
-        amount = Self.text(details.price.amount)
+        amount = details.price.typedAmount
         currency = details.price.currency
         intervalCount = String(details.renewal.interval.count)
         intervalUnit = details.renewal.interval.unit
@@ -80,7 +80,7 @@ struct SubscriptionDraft {
     /// - Parameter kind: what it was read as.
     init(confirming suggested: FindingDetails, kind: ReceiptItem.Kind, today: CalendarDay) {
         name = suggested.name
-        amount = suggested.price.flatMap { $0.amount > 0 ? Self.text($0.amount) : nil } ?? ""
+        amount = suggested.price.flatMap { $0.amount > 0 ? $0.typedAmount : nil } ?? ""
         currency = suggested.price?.currency ?? ""
         intervalCount = suggested.interval.map { String($0.count) } ?? ""
         intervalUnit = suggested.interval?.unit ?? .month
@@ -175,7 +175,7 @@ struct SubscriptionDraft {
 
     private var price: Money? {
         // An untouched amount stays exactly as it is, even one that couldn't be typed here.
-        if let knownPrice, amount == Self.text(knownPrice.amount) { return Money(knownPrice.amount, code) }
+        if let knownPrice, amount == knownPrice.typedAmount { return Money(knownPrice.amount, code) }
         return Money.amount(typed: amount).map { Money($0, code) }
     }
 
@@ -187,12 +187,5 @@ struct SubscriptionDraft {
         let text = intervalCount.trimmingCharacters(in: .whitespaces)
         guard text.count <= 3 else { return nil }
         return Int(text).map { RenewalInterval($0, intervalUnit) }
-    }
-
-    /// With at least two decimals, unless it is a whole number: `850`, `34.50`.
-    private static func text(_ amount: Decimal) -> String {
-        let text = NSDecimalNumber(decimal: amount).description(withLocale: Locale(identifier: "en_US_POSIX"))
-        guard let point = text.firstIndex(of: ".") else { return text }
-        return text.distance(from: point, to: text.endIndex) == 2 ? text + "0" : text
     }
 }

@@ -67,6 +67,7 @@ enum AccessPages {
     /// The apps and services that Google lets into the account.
     static let googleConnections = URL(string: "https://myaccount.google.com/connections")!
     static let composio = URL(string: "https://dashboard.composio.dev")!
+    static let openRouterKeys = URL(string: "https://openrouter.ai/keys")!
 }
 
 /// What each way needs and who holds the access, to choose from.

@@ -1,3 +1,4 @@
+import Foundation
 import SubsflowCore
 import Testing
 
@@ -33,6 +34,12 @@ import Testing
     @Test func aReceiptThatWasNotReadNeedsAnAmount() async throws {
         let details = mail.core.details(of: try await mail.receiveUnreadable("2026-12-05"))
         #expect(!details.wasRead && !details.canLeaveOutAmount)
+    }
+
+    @Test(arguments: [("850", "850"), ("34.5", "34.50"), ("9.99", "9.99"), ("0.125", "0.125"), ("1234.5", "1234.50")])
+    func anAmountIsWrittenAsItCanBeTyped(amount: String, text: String) throws {
+        let price = Money(try #require(Decimal(string: amount)), "EUR")
+        #expect(price.typedAmount == text)
     }
 
     @Test func aNextRenewalIsNotMoreThanAYearAgo() {

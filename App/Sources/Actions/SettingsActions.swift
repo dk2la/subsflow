@@ -83,7 +83,7 @@ extension Workspace {
     }
 
     func removeOpenRouterKey() {
-        present { [self] in RemoveKeyDialog(remove: self.library.openRouter.removeKey, close: self.dismiss) }
+        present { [self] in RemoveOpenRouterKeyDialog(remove: self.library.openRouter.removeKey, close: self.dismiss) }
     }
 
     func turnReminders(on isOn: Bool) { Task { await library.turnReminders(on: isOn) } }

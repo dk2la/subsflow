@@ -150,7 +150,7 @@ import Testing
     @Test(.timeLimit(.minutes(1))) func takingBackWorksInACancelledTask() async throws {
         let composio = newProject(Array(repeating: "INITIATED", count: 1000))
         let client = ComposioClient(
-            key: ComposioKey("ak_secret"),
+            key: Secret("ak_secret"),
             send: { request in
                 try Task.checkCancellation()
                 return try composio.answer(request)

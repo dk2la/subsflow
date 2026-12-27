@@ -12,7 +12,7 @@ public struct OpenRouterReceiptReader: ReceiptReader {
 
     /// - Parameter model: a model id from https://openrouter.ai/models, such as `author/model`. It must
     ///   support structured outputs, which `checkReady()` verifies.
-    public init(key: OpenRouterKey, model: String) {
+    public init(key: Secret, model: String) {
         self.init(requests: OpenRouterRequests(key: key), model: model)
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import SubsflowCore
 import Synchronization
 
 @testable import SubsflowAdapters
@@ -62,7 +63,7 @@ final class FakeComposio: Sendable {
         key: String = "ak_secret", pause: (@Sendable (Duration) async throws -> Void)? = nil
     ) -> ComposioClient {
         ComposioClient(
-            key: ComposioKey(key), send: { try self.answer($0) },
+            key: Secret(key), send: { try self.answer($0) },
             pause: pause ?? { length in self.state.withLock { $0.pauses.append(length) } })
     }
 

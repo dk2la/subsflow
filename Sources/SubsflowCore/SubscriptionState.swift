@@ -9,6 +9,16 @@ public enum SubscriptionState: String, Hashable, Sendable, CaseIterable, Codable
     /// No longer usable or charged.
     case ended
 
+    /// As it is written everywhere.
+    public var name: String {
+        switch self {
+        case .trial: "Trial"
+        case .active: "Active"
+        case .cancelled: "Cancelled"
+        case .ended: "Ended"
+        }
+    }
+
     /// Whether a Charge follows on the next renewal date.
     public var renews: Bool { self == .trial || self == .active }
 

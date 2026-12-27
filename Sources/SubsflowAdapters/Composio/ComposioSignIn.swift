@@ -15,7 +15,7 @@ public struct ComposioSignIn: Sendable {
 
     private let client: ComposioClient
 
-    public init(key: ComposioKey) { self.init(client: ComposioClient(key: key)) }
+    public init(key: Secret) { self.init(client: ComposioClient(key: key)) }
 
     init(client: ComposioClient) { self.client = client }
 

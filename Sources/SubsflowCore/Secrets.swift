@@ -6,7 +6,10 @@ public struct Secret: Sendable, CustomStringConvertible, CustomDebugStringConver
 
     public init(_ value: String) { self.value = value }
 
-    public var description: String { "<secret>" }
+    /// Without spaces and line breaks around it, which are easily copied along.
+    public var trimmed: Secret { Secret(value.trimmingCharacters(in: .whitespacesAndNewlines)) }
+
+    public var description: String { "<hidden>" }
     public var debugDescription: String { description }
     public var customMirror: Mirror { Mirror(self, children: [:]) }
 }

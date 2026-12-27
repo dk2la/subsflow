@@ -184,7 +184,7 @@ import Testing
             details: slate, decisions: OwnerDecisions(price: day, renewal: CalendarDay("2026-12-02"), state: nil))
         subscription.sources = sources
         var service = UsageBasedService(details: UsageBasedServiceDetails(name: "Nimbus", category: .work))
-        service.sources = sources
+        service.source = sources[0]
         let storage = try SwiftDataStorage(url: folder.appending(path: "Subsflow.store"))
         try await storage.save(subscription)
         try await storage.save(service)

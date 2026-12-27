@@ -15,7 +15,7 @@ extension Subsflow {
         // A Receipt may have confirmed it already.
         guard charge.status != .confirmed else { return }
         // It stays with the Subscription it was taken for, even if that was merged into this one.
-        let owner = UUID(uuidString: String(id.prefix { $0 != "/" })) ?? charge.itemID
+        let owner = Charge.renewal(in: id)?.subscription ?? charge.itemID
         // With the amount and day the owner saw. A saved one may have another, from before a Receipt was found.
         let saved = try await storage.charges().first { $0.id == id }
         try await storage.save(

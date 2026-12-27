@@ -79,7 +79,7 @@ extension Subsflow {
 
     /// The Findings whose Receipts are for something tracked.
     func trackedSources() async throws -> [ItemSource] {
-        try await storage.subscriptions().flatMap(\.sources) + storage.usageBasedServices().flatMap(\.sources)
+        try await storage.subscriptions().flatMap(\.sources) + storage.usageBasedServices().compactMap(\.source)
     }
 }
 

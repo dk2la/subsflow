@@ -67,6 +67,24 @@ extension [ItemSource] {
     }
 }
 
+extension [ItemSource] {
+    /// The addresses of the Mailboxes they are in, each once however it is written.
+    fileprivate var mailboxes: [String] {
+        var seen = Set<String>()
+        return map(\.mailbox).filter { seen.insert(GmailAddress.canonical($0)).inserted }
+    }
+}
+
+extension Subscription {
+    /// The addresses of the Mailboxes it was found in. Empty if the owner added it by hand.
+    public var mailboxes: [String] { sources.mailboxes }
+}
+
+extension UsageBasedService {
+    /// The address of the Mailbox it was found in. Empty if the owner added it by hand.
+    public var mailboxes: [String] { [source].compactMap(\.self).mailboxes }
+}
+
 extension Finding {
     var source: ItemSource { ItemSource(mailbox: mailbox, findingID: id) }
 

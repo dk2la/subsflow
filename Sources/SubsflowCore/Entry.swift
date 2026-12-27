@@ -36,7 +36,7 @@ struct Entry {
 
     init(charge: Charge, findings: Set<Finding.ID>, every interval: RenewalInterval) {
         (self.charge, self.findings, self.interval) = (charge, findings, interval)
-        renewal = charge.renewal ?? charge.day
+        renewal = Charge.renewal(in: charge.id)?.day ?? charge.day
         isSaved = true
     }
 
@@ -98,13 +98,5 @@ struct Entry {
         let priced = receipts.filter { $0.price != nil }
         if priced.isEmpty { return [(charge.day, [charge.amount])] }
         return priced.map { ($0.day, $0.amounts) }
-    }
-}
-
-extension Charge {
-    /// The renewal date in its id. Nil if it isn't for a renewal.
-    fileprivate var renewal: CalendarDay? {
-        let parts = id.split(separator: "/")
-        return parts.count > 1 ? CalendarDay(String(parts[1])) : nil
     }
 }

@@ -18,7 +18,7 @@ struct UsageBasedServiceDetailView: View {
             RowGroup(title: "Details") {
                 ValueRow(label: "Spent this month", value: library.spentThisMonth(on: [service]).spentText)
                 ValueRow(label: "Category", value: service.details.category.name)
-                ForEach(service.sources, id: \.self) { ValueRow(label: "Mailbox", value: $0.mailbox) }
+                ForEach(service.mailboxes, id: \.self) { ValueRow(label: "Mailbox", value: $0) }
             }
             ChargeRows(charges: library.charges.of(service.id)) { id in
                 workspace.attempt { try await library.confirmCharge(id) }

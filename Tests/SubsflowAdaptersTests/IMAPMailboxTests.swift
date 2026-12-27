@@ -6,7 +6,7 @@ import Testing
 
 @Suite struct IMAPMailboxTests {
     private func mailbox(_ server: ScriptedServer, password: String = "abcd efgh ijkl mnop") -> IMAPMailbox {
-        IMAPMailbox(address: "owner@example.com", password: AppPassword(password), transport: { server })
+        IMAPMailbox(address: "owner@example.com", password: Secret(password), transport: { server })
     }
 
     private func date(_ text: String) -> Date { try! Date(text, strategy: .iso8601) }
@@ -137,7 +137,7 @@ import Testing
     }
 
     @Test func aPasswordIsNeverPrinted() {
-        let password = AppPassword("abcd efgh ijkl mnop")
+        let password = Secret("abcd efgh ijkl mnop")
         var dumped = ""
         dump(password, to: &dumped)
         for text in ["\(password)", String(reflecting: password), dumped] { #expect(!text.contains("abcd")) }
@@ -157,7 +157,7 @@ import Testing
             ScriptedServer(opening + [(search, "* SEARCH\r\nA4 OK done\r\n")]),
         ])
         let mailbox = IMAPMailbox(
-            address: "owner@example.com", password: AppPassword("abcdefghijklmnop"), transport: { servers.next() })
+            address: "owner@example.com", password: Secret("abcdefghijklmnop"), transport: { servers.next() })
         let error = await #expect(throws: MailboxError.self) { try await mailbox.headers(in: range) }
         guard case .unreachable = error else {
             Issue.record("Got \(String(describing: error))")

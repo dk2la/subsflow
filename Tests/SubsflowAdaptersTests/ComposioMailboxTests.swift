@@ -108,7 +108,7 @@ import Testing
     }
 
     @Test func aKeyIsNeverPrinted() {
-        let key = ComposioKey("ak_secret")
+        let key = Secret("ak_secret")
         var dumped = ""
         dump(key, to: &dumped)
         for text in ["\(key)", String(reflecting: key), dumped] { #expect(!text.contains("secret")) }

@@ -1,51 +1,23 @@
 import SubsflowCore
 import SwiftUI
 
-/// Asks for the owner's OpenRouter key.
 struct OpenRouterKeyDialog: View {
-    /// Goes on by itself if it succeeds, and what it throws is shown here.
+    /// Goes on by itself if it succeeds.
     let save: (Secret) async throws -> Void
     let close: () -> Void
-    @State private var key = ""
-    @State private var isChecking = false
-    @State private var problem: String?
 
     var body: some View {
-        ThemeDialog(
+        KeyDialog(
             title: "OpenRouter key", message: "Adding a key sends no email. You choose what OpenRouter may read.",
-            actions: [
-                DialogAction(title: "Cancel", perform: close),
-                DialogAction(
-                    title: isChecking ? "Checking…" : "Save", variant: .primary, isDisabled: isChecking || key.isEmpty,
-                    perform: submit),
-            ],
-            close: close
-        ) {
+            save: save, close: close
+        ) { key in
             LabeledField(label: "API key") {
-                ThemeTextField(label: "API key", text: $key, startsFocused: true, isSecret: true)
+                ThemeTextField(label: "API key", text: key, startsFocused: true, isSecret: true)
             }
             VStack(alignment: .leading, spacing: 4) {
                 NoteText(text: "It is kept in the Keychain and synced through iCloud Keychain.")
-                Link("Create one at OpenRouter", destination: Self.keys)
-                    .textStyle(.small, .medium)
-                    .foregroundStyle(ThemeColor.primary)
+                PageLink(title: "Create one at OpenRouter", page: AccessPages.openRouterKeys)
             }
-            if let problem { ProblemText(text: problem) }
-        }
-    }
-
-    private static let keys = URL(string: "https://openrouter.ai/keys")!
-
-    private func submit() {
-        guard !isChecking else { return }
-        (isChecking, problem) = (true, nil)
-        Task {
-            do {
-                try await save(Secret(key.trimmingCharacters(in: .whitespacesAndNewlines)))
-            } catch {
-                problem = error.localizedDescription
-            }
-            isChecking = false
         }
     }
 }
@@ -147,33 +119,15 @@ private struct ModelRow: View {
     }
 }
 
-struct RemoveKeyDialog: View {
+struct RemoveOpenRouterKeyDialog: View {
     let remove: () async throws -> Void
     let close: () -> Void
-    @State private var problem: String?
 
     var body: some View {
-        ThemeDialog(
-            title: "Remove the OpenRouter key?", message: "Subsflow forgets it on all your devices.",
-            actions: [
-                DialogAction(title: "Cancel", perform: close),
-                DialogAction(title: "Remove", variant: .primary) {
-                    Task {
-                        do {
-                            try await remove()
-                            close()
-                        } catch {
-                            problem = error.localizedDescription
-                        }
-                    }
-                },
-            ],
-            close: close
-        ) {
+        RemoveKeyDialog(title: "Remove the OpenRouter key?", remove: remove, close: close) {
             NoteText(
                 text: "This \(deviceName) goes back to reading Receipts on the device. Another device that reads them with "
                     + "OpenRouter can't Scan until you add a key or change its settings.")
-            if let problem { ProblemText(text: problem) }
         }
     }
 }

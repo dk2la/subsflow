@@ -21,7 +21,7 @@ struct ScanTool {
 
     private static func scan(_ options: Options) async throws {
         let comparing = try options.comparedModel.map { model in
-            let key = OpenRouterKey(try ask("OpenRouter API key (not shown): ", isSecret: true))
+            let key = Secret(try ask("OpenRouter API key (not shown): ", isSecret: true))
             return ComparingReader(
                 ("On-device", OnDeviceReceiptReader()), ("OpenRouter", OpenRouterReceiptReader(key: key, model: model)))
         }
@@ -36,10 +36,10 @@ struct ScanTool {
         let mailbox: any Mailbox
         var close: () async -> Void = {}
         if options.usesComposio {
-            let key = ComposioKey(try ask("Composio API key (not shown): ", isSecret: true))
+            let key = Secret(try ask("Composio API key (not shown): ", isSecret: true))
             mailbox = try await connectThroughComposio(address: address, key: key)
         } else {
-            let password = AppPassword(try ask("App password (not shown): ", isSecret: true))
+            let password = Secret(try ask("App password (not shown): ", isSecret: true))
             let gmail = IMAPMailbox(address: address, password: password)
             mailbox = gmail
             close = { await gmail.close() }

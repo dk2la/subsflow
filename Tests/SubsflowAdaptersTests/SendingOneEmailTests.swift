@@ -61,7 +61,7 @@ import Testing
         }
 
         let first = try await send(
-            through: IMAPMailbox(address: address, password: AppPassword("abcdefghijklmnop"), transport: { imap }))
+            through: IMAPMailbox(address: address, password: Secret("abcdefghijklmnop"), transport: { imap }))
         let second = try await send(
             through: ComposioMailbox(address: address, accountID: "ca_1", client: composio.client()))
 

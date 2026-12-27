@@ -58,6 +58,13 @@ extension Money {
         return Locale.commonISOCurrencyCodes.contains(code) ? code : nil
     }
 
+    /// The amount as it can be typed: with two decimals, unless it is a whole number or has more. `850`, `34.50`.
+    public var typedAmount: String {
+        let text = amount.plainText
+        guard let point = text.firstIndex(of: ".") else { return text }
+        return text.distance(from: point, to: text.endIndex) == 2 ? text + "0" : text
+    }
+
     /// Reads an amount such as `12.99`, `12,99` or `1 299.50`. Nil if it isn't clearly one, which includes
     /// `1,299`.
     public static func amount(typed text: String) -> Decimal? {
@@ -65,4 +72,9 @@ extension Money {
         guard digits.wholeMatch(of: /[0-9]{1,9}(\.[0-9]{1,2})?/) != nil else { return nil }
         return Decimal(string: digits, locale: Locale(identifier: "en_US_POSIX"))
     }
+}
+
+extension Decimal {
+    /// Such as `1234.5`, whatever the device's region.
+    var plainText: String { NSDecimalNumber(decimal: self).description(withLocale: Locale(identifier: "en_US_POSIX")) }
 }

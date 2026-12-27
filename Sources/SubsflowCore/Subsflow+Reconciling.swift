@@ -11,7 +11,7 @@ extension Subsflow {
         var charges = tracked.savedCharges(of: services.map(\.id))
         for charge in reconciled.flatMap(\.charges) { charges[charge.id] = charge }
         for service in services {
-            let receipts = service.sources.receipts(in: tracked.receipts)
+            let receipts = [service.source].compactMap(\.self).receipts(in: tracked.receipts)
             for charge in usageCharges(of: service.id, receipts) { charges[charge.id] = charge }
         }
         return (reconciled, Array(charges.values))

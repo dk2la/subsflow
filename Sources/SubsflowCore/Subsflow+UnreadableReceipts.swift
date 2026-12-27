@@ -86,6 +86,6 @@ extension Subsflow {
         if let id = try await tracked().current.first(where: { $0.sources.contains(where: isSame) })?.id {
             return id
         }
-        return try await storage.usageBasedServices().first { $0.sources.contains(where: isSame) }?.id
+        return try await storage.usageBasedServices().first { $0.source.map(isSame) ?? false }?.id
     }
 }

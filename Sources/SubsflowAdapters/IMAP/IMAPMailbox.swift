@@ -10,18 +10,19 @@ public actor IMAPMailbox: Mailbox {
     private static let batchSize = 200
 
     public nonisolated let address: String
-    private let password: AppPassword
+    private let password: Secret
     private let transport: @Sendable () -> any IMAPTransport
     private var connection: IMAPConnection?
     private var uids: [GmailMessageID: UInt32] = [:]
 
-    public init(address: String, password: AppPassword) {
+    public init(address: String, password: Secret) {
         self.init(address: address, password: password, transport: { TLSTransport() })
     }
 
-    init(address: String, password: AppPassword, transport: @escaping @Sendable () -> any IMAPTransport) {
+    init(address: String, password: Secret, transport: @escaping @Sendable () -> any IMAPTransport) {
         self.address = address
-        self.password = password
+        // Google shows app passwords in groups of four. The spaces are not part of them.
+        self.password = Secret(password.value.filter { !$0.isWhitespace })
         self.transport = transport
     }
 
@@ -112,16 +113,4 @@ public actor IMAPMailbox: Mailbox {
         formatter.dateFormat = "d-MMM-yyyy HH:mm:ss Z"
         return formatter.date(from: text.trimmingCharacters(in: .whitespaces))
     }
-}
-
-/// A Google app password. It can't be printed by accident.
-public struct AppPassword: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-    let value: String
-
-    /// Google shows app passwords in groups of four. The spaces are not part of them.
-    public init(_ text: String) { value = text.filter { !$0.isWhitespace } }
-
-    public var description: String { "<app password>" }
-    public var debugDescription: String { description }
-    public var customMirror: Mirror { Mirror(self, children: [:]) }
 }
