@@ -2,14 +2,18 @@ import SwiftUI
 
 @main
 struct SubsflowApp: App {
-    @State private var library = Result { try Library.open() }
+    @State private var data = OwnerData()
 
     var body: some Scene {
         WindowGroup {
-            switch library {
-            case .success(let library): ShellView().environment(library)
-            case .failure(let error): CannotOpenView(reason: error.localizedDescription)
+            Group {
+                switch data.library {
+                case .success(let library): ShellView().environment(library)
+                case .failure(let error): CannotOpenView(reason: error.localizedDescription)
+                case nil: Rectangle().fill(ThemeColor.background).ignoresSafeArea()
+                }
             }
+            .task { await data.open() }
         }
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)

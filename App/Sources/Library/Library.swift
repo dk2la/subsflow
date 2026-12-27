@@ -11,11 +11,19 @@ final class Library {
     private(set) var today: CalendarDay
     /// Why the data couldn't be loaded.
     private(set) var problem: String?
-    private let core: Subsflow
+    /// Whether changes reach the owner's other devices.
+    var syncStatus = SyncStatus.off(.notSetUp)
+    private var core: Subsflow
 
     init(core: Subsflow) {
         self.core = core
         today = core.today
+    }
+
+    /// Goes on with another core on the same data.
+    func use(_ core: Subsflow) async {
+        self.core = core
+        await reload()
     }
 
     /// Asks the core again. Needed after any change that doesn't go through this class, and on a new day.

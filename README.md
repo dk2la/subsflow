@@ -49,6 +49,10 @@ reads. To end the access, delete the connected account in Composio.
 Each email in the time range is at least one request. Composio's plan limits requests a month, and Gmail allows
 about 300 emails a minute, so start with a short range.
 
+## iCloud sync
+
+[docs/ICLOUD.md](docs/ICLOUD.md) says how to set it up and check it on two devices.
+
 ## Test both connections
 
 `swift test` skips the test that compares the two connections, because it needs a real Mailbox. It checks that

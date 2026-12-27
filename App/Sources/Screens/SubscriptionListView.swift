@@ -31,6 +31,7 @@ struct SubscriptionListView: View {
                 .padding(.bottom, Metrics.sidebarInset)
             }
             .scrollIndicators(.never)
+            if case .off(let reason) = library.syncStatus { SyncNotice(reason: reason) }
         }
         .background { Rectangle().fill(ThemeColor.sidebar).ignoresSafeArea() }
         .themeDialog(isPresented: isAdding) {
