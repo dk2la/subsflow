@@ -25,6 +25,8 @@
 	<string>.</string>
 	<key>SubsflowICloudContainer</key>
 	<string>$(SUBSFLOW_SYNC_CONTAINER)</string>
+	<key>SubsflowAppGroup</key>
+	<string>$(SUBSFLOW_SHARED_GROUP)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

@@ -16,35 +16,45 @@ final class Library {
     private(set) var problem: String?
     /// This device's reminders, which follow every change made here.
     let reminders: Reminders
+    /// Nil if this build has no widget to update, or the data isn't the owner's.
+    private let widget: WidgetUpdater?
     /// The Mailboxes, their Scans, and what waits for review.
     let scans: Scans
+    /// What reads Receipts on this device, and what goes to OpenRouter.
+    let openRouter: OpenRouterAccess
     /// Whether changes reach the owner's other devices.
     var syncStatus = SyncStatus.off(.notSetUp)
     private(set) var core: Subsflow
 
-    init(core: Subsflow, reminders: Reminders) {
+    init(core: Subsflow, reminders: Reminders, widget: WidgetUpdater? = nil) {
         self.core = core
         self.reminders = reminders
+        self.widget = widget
         today = core.today
         scans = Scans(core: core)
+        openRouter = OpenRouterAccess(core: core)
         scans.changed = { [weak self] in await self?.reload() }
+        openRouter.changed = { [weak self] in await self?.reload() }
     }
 
     /// Goes on with another core on the same data.
     func use(_ core: Subsflow) async {
         self.core = core
         scans.use(core)
+        openRouter.use(core)
         await reload()
     }
 
     /// Asks the core again. Needed after any change that doesn't go through this class, and on a new day.
     func reload() async {
+        await openRouter.reload()
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
             try await scans.reload()
             let (services, notices) = (try await core.usageBasedServices(), try await core.notices())
             (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
             (usageBasedServices, self.notices) = (services, notices)
+            widget?.update(with: subscriptions, today: today)
         } catch {
             problem = error.localizedDescription
         }

@@ -47,7 +47,10 @@ struct FakeReceiptReader: ReceiptReader {
     }
 }
 
-private nonisolated struct FakeEmail {
+nonisolated struct FakeEmail {
+    /// The one that the made-up OpenRouter can read.
+    static let thai = "ใบเสร็จรับเงินของคุณ"
+
     let subject: String
     let daysAgo: Double
     let result: ReadingResult
@@ -62,7 +65,10 @@ private nonisolated struct FakeEmail {
         item("Nimbus Cloud invoice", 42, "Nimbus Cloud", Money(7.45, "USD"), nil, .usageBased),
         item("Receipt for your lamp", 9, "Lamp Shop", Money(40, "EUR"), nil, .oneTime),
         FakeEmail(
-            subject: "ใบเสร็จรับเงินของคุณ", daysAgo: 8,
+            subject: thai, daysAgo: 8,
+            result: .couldNotRead(reason: "Apple's model doesn't support this language.")),
+        FakeEmail(
+            subject: "Ваш чек", daysAgo: 20,
             result: .couldNotRead(reason: "Apple's model doesn't support this language.")),
     ]
 

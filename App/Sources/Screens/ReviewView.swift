@@ -28,13 +28,17 @@ struct ReviewView: View {
                     }
                 }
             }
+            if let notice = library.openRouter.notice { NoteText(text: notice) }
             if !scans.unreadable.isEmpty {
                 RowGroup(title: "Receipts that couldn't be read") {
                     ForEach(scans.unreadable, id: \.link) { receipt in
-                        ReviewRow(
-                            title: receipt.subject.isEmpty ? "No subject" : receipt.subject,
-                            summary: "\(receipt.sender)\n\(receipt.reason)", mailbox: receipt.mailbox,
-                            date: receipt.date, link: receipt.link, confirm: nil)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ReviewRow(
+                                title: receipt.subject.isEmpty ? "No subject" : receipt.subject,
+                                summary: "\(receipt.sender)\n\(receipt.reason)", mailbox: receipt.mailbox,
+                                date: receipt.date, link: receipt.link, confirm: nil)
+                            SendToOpenRouter(receipt: receipt)
+                        }
                     }
                 }
             }

@@ -50,12 +50,6 @@ struct SubscriptionRow: View {
     }
 
     private var date: String? {
-        let day = subscription.details.renewal.next.shortText(today: today)
-        return switch subscription.state {
-        case .trial: "ends \(day)"
-        case .active: day
-        case .cancelled: "until \(day)"
-        case .ended: nil
-        }
+        subscription.state.dateText(subscription.details.renewal.next, today: today)
     }
 }

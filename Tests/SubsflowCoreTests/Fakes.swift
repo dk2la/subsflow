@@ -17,8 +17,13 @@ final class FakeMailbox: Mailbox {
     private let messages: [Message]
     private let problem: MailboxError?
     private let opened = Mutex<[GmailMessageID]>([])
+    private let onOpen: @Sendable (GmailMessageID) -> Void
 
-    init(_ messages: [Message], address: String = "owner@example.com", problem: MailboxError? = nil) {
+    init(
+        _ messages: [Message], address: String = "owner@example.com", problem: MailboxError? = nil,
+        onOpen: @escaping @Sendable (GmailMessageID) -> Void = { _ in }
+    ) {
+        self.onOpen = onOpen
         self.address = address
         self.problem = problem
         self.messages = messages
@@ -34,6 +39,7 @@ final class FakeMailbox: Mailbox {
 
     func text(of id: GmailMessageID) async throws -> String? {
         opened.withLock { $0.append(id) }
+        onOpen(id)
         return messages.first { $0.header.id == id }?.text
     }
 }
@@ -52,6 +58,7 @@ final class FakeReader: ReceiptReader {
     private let notReady: ReceiptReaderError?
     private let failOnCall: Int?
     private let seen = Mutex<[Email]>([])
+    private let interruption = Mutex<@Sendable () async throws -> Void>({})
 
     init(
         _ fallback: ReadingResult = .items([]), bySubject answers: [String: ReadingResult] = [:],
@@ -64,11 +71,18 @@ final class FakeReader: ReceiptReader {
     }
 
     var seenIDs: [GmailMessageID] { seen.withLock { $0.map(\.header.id) } }
+    var seenTexts: [String] { seen.withLock { $0.map(\.text) } }
+
+    /// Runs something while an email is being read.
+    func beforeAnswering(_ interruption: @escaping @Sendable () async throws -> Void) {
+        self.interruption.withLock { $0 = interruption }
+    }
 
     func checkReady() async throws { if let notReady { throw notReady } }
 
     func read(_ email: Email) async throws -> ReadingResult {
         let calls = seen.withLock { $0.append(email); return $0.count }
+        try await interruption.withLock { $0 }()
         if calls == failOnCall { throw ReceiptReaderError.notReady("Stopped half-way.") }
         return answers[email.header.subject] ?? fallback
     }

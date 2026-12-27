@@ -12,6 +12,11 @@ final class FakeGmail: MailboxConnector {
 
     static let refused = MailboxError.signInRefused("Google refused the app password.")
     private let accounts = Mutex<[String: Account]>([:])
+    private let opened = Mutex<[GmailMessageID]>([])
+
+    /// The emails whose text was downloaded, from any account.
+    var openedIDs: [GmailMessageID] { opened.withLock { $0 } }
+    func forgetOpened() { opened.withLock { $0 = [] } }
 
     init(_ accounts: [String: [FakeMailbox.Message]] = ["owner@example.com": []], password: String = "abcd efgh") {
         for (address, messages) in accounts { set(address, password: password, messages) }
@@ -29,7 +34,9 @@ final class FakeGmail: MailboxConnector {
         guard let account = accounts.withLock({ $0[mailbox.address] }), account.password == secret.value else {
             return FakeMailbox([], address: mailbox.address, problem: Self.refused)
         }
-        return FakeMailbox(account.messages, address: mailbox.address, problem: account.problem)
+        return FakeMailbox(account.messages, address: mailbox.address, problem: account.problem) { id in
+            self.opened.withLock { $0.append(id) }
+        }
     }
 }
 

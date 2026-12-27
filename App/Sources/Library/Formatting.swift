@@ -30,6 +30,20 @@ extension CalendarDay {
     }
 }
 
+extension SubscriptionState {
+    /// The schedule's next date with what it means in this state, such as `ends 2 Jan`. Nil once there is nothing
+    /// left to wait for.
+    func dateText(_ next: CalendarDay, today: CalendarDay) -> String? {
+        let day = next.shortText(today: today)
+        return switch self {
+        case .trial: "ends \(day)"
+        case .active: day
+        case .cancelled: "until \(day)"
+        case .ended: nil
+        }
+    }
+}
+
 extension Date {
     /// The day here, such as `2 January 2027`.
     var dayText: String { CalendarDay(self, in: .current).text }
