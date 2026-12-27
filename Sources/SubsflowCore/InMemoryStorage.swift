@@ -10,6 +10,7 @@ public actor InMemoryStorage: Storage {
     private var emails: [Key: ScannedEmail] = [:]
     private var tracked: [Subscription.ID: Subscription] = [:]
     private var taken: [Charge.ID: Charge] = [:]
+    private var services: [UsageBasedService.ID: UsageBasedService] = [:]
 
     public init() {}
 
@@ -26,11 +27,11 @@ public actor InMemoryStorage: Storage {
     public func updateSubscription(_ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge])
         rethrows -> Bool
     {
-        try updateSubscription(id, deleting: [], change)
+        try updateSubscription(id, deletingExpected: [], change)
     }
 
     public func updateSubscription(
-        _ id: Subscription.ID, deleting unwanted: Set<Charge.ID>,
+        _ id: Subscription.ID, deletingExpected unwanted: Set<Charge.ID>,
         _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) rethrows -> Bool {
         guard var subscription = tracked[id] else { return false }
@@ -41,10 +42,7 @@ public actor InMemoryStorage: Storage {
         return true
     }
 
-    public func deleteSubscription(_ id: Subscription.ID) -> Bool {
-        taken = taken.filter { $1.itemID != id }
-        return tracked.removeValue(forKey: id) != nil
-    }
+    public func deleteSubscription(_ id: Subscription.ID) -> Bool { tracked.removeValue(forKey: id) != nil }
 
     public func charges() -> [Charge] { Array(taken.values) }
 
@@ -56,4 +54,21 @@ public actor InMemoryStorage: Storage {
         taken[id] = charge
         return true
     }
+
+    public func deleteCharges(_ ids: Set<Charge.ID>) { for id in ids { taken[id] = nil } }
+
+    public func usageBasedServices() -> [UsageBasedService] { Array(services.values) }
+
+    public func save(_ service: UsageBasedService) { services[service.id] = service }
+
+    public func updateUsageBasedService(
+        _ id: UsageBasedService.ID, _ change: @Sendable (inout UsageBasedService) -> Void
+    ) -> Bool {
+        guard var service = services[id] else { return false }
+        change(&service)
+        services[id] = service
+        return true
+    }
+
+    public func deleteUsageBasedService(_ id: UsageBasedService.ID) -> Bool { services.removeValue(forKey: id) != nil }
 }

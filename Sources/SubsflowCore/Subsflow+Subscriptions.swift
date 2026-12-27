@@ -7,8 +7,7 @@ extension Subsflow {
 
     /// Every tracked Subscription as it stands today, ready to be sorted, filtered and searched.
     public func subscriptions() async throws -> SubscriptionList {
-        try await catchUp()
-        return SubscriptionList(try await storage.subscriptions())
+        SubscriptionList(try await caughtUp().subscriptions)
     }
 
     /// Starts tracking a Subscription the owner entered by hand.
@@ -30,15 +29,18 @@ extension Subsflow {
 }
 
 extension Subsflow {
-    /// Accounts for the renewal dates that passed since the core was last used.
-    func catchUp() async throws {
+    /// Every Subscription as it stands today, and an expected Charge for each renewal date that passed since it was
+    /// last saved. None of it is saved: only something the owner did is, together with what had passed by then.
+    /// Otherwise a device that was offline could replace a newer edit made on another one.
+    func caughtUp() async throws -> (subscriptions: [Subscription], charges: [Charge]) {
         let today = today
-        for subscription in try await storage.subscriptions() {
-            var current = subscription
-            _ = current.catchUp(to: today)
-            guard current != subscription else { continue }
-            _ = try await storage.updateSubscription(subscription.id) { $0.catchUp(to: today) }
+        var charges: [Charge] = []
+        let subscriptions = try await storage.subscriptions().map { subscription in
+            var subscription = subscription
+            charges += subscription.catchUp(to: today)
+            return subscription
         }
+        return (subscriptions, charges)
     }
 
     /// Changes a Subscription as it stands today, which `change` is also given. Pass the result to `record` if the

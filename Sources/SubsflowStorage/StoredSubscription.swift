@@ -5,10 +5,11 @@ import SwiftData
 /// A Subscription as it is stored. Released property names and meanings must not change, because CloudKit
 /// only allows adding to them.
 @Model
-final class StoredSubscription {
+final class StoredSubscription: SyncedRecord {
     var id = UUID()
-    /// When it was last saved. The latest of several records for one Subscription wins.
+    var writer = ""
     var saved = Date.distantPast
+    var removed = false
     var name = ""
     var amount = "0"
     var currency = ""
@@ -19,14 +20,14 @@ final class StoredSubscription {
     var renewalDayOfMonth = 1
     var category = ""
     var state = SubscriptionState.active.rawValue
-    /// True once it was deleted. The record stays, so that it doesn't come back from another device.
-    var isRemoved = false
 
     init(id: UUID) { self.id = id }
 
-    /// Nil if it was deleted, or can't be understood, such as one saved by a newer version of the app.
+    var key: UUID { id }
+
+    /// Nil if the record can't be understood, such as one saved by a newer version of the app.
     var subscription: Subscription? {
-        guard !isRemoved, let amount = Decimal(stored: amount),
+        guard let amount = Decimal(stored: amount),
             let unit = RenewalInterval.Unit(rawValue: intervalUnit),
             let next = CalendarDay(nextRenewal),
             let category = SubsflowCore.Category(rawValue: category),
@@ -44,8 +45,6 @@ final class StoredSubscription {
 
     func update(from subscription: Subscription) {
         let details = subscription.details
-        saved = Date()
-        isRemoved = false
         name = details.name
         amount = details.price.amount.stored
         currency = details.price.currency
@@ -60,47 +59,45 @@ final class StoredSubscription {
 
 extension SwiftDataStorage {
     public func subscriptions() throws -> [Subscription] {
-        let newestFirst = FetchDescriptor<StoredSubscription>(sortBy: [SortDescriptor(\.saved, order: .reverse)])
-        var seen = Set<UUID>()
-        return try modelContext.fetch(newestFirst).filter { seen.insert($0.id).inserted }.compactMap(\.subscription)
+        try current(StoredSubscription.self).compactMap(\.subscription)
     }
 
     public func save(_ subscription: Subscription) throws {
-        try write { try put(subscription) }
+        try write { try put(subscription, among: records(of: subscription.id)) }
     }
 
     public func updateSubscription(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) throws -> Bool {
-        try updateSubscription(id, deleting: [], change)
+        try updateSubscription(id, deletingExpected: [], change)
     }
 
     public func updateSubscription(
-        _ id: Subscription.ID, deleting unwanted: Set<Charge.ID>,
+        _ id: Subscription.ID, deletingExpected unwanted: Set<Charge.ID>,
         _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) throws -> Bool {
-        guard var subscription = try records(of: id).first?.subscription else { return false }
+        let records = try records(of: id)
+        guard var subscription = records.current?.subscription else { return false }
         let charges = try change(&subscription)
         try write {
-            try put(subscription)
-            try deleteExpected(unwanted)
+            try put(subscription, among: records)
+            try delete(unwanted) { $0.status == .expected }
             try insertMissing(charges)
         }
         return true
     }
 
-    /// Call it inside `write`.
-    private func put(_ subscription: Subscription) throws {
-        let records = try records(of: subscription.id)
-        let record = records.first ?? StoredSubscription(id: subscription.id)
-        if records.isEmpty { modelContext.insert(record) }
-        record.update(from: subscription)
-        records.dropFirst().forEach(modelContext.delete)
+    public func deleteSubscription(_ id: Subscription.ID) throws -> Bool {
+        let records = try records(of: id)
+        guard records.current != nil else { return false }
+        try write { try put(among: records, new: StoredSubscription(id: id)) { $0.removed = true } }
+        return true
     }
 
-    /// Newest first.
-    private func records(of id: UUID) throws -> [StoredSubscription] {
-        try modelContext.fetch(
-            FetchDescriptor(predicate: #Predicate { $0.id == id }, sortBy: [SortDescriptor(\.saved, order: .reverse)]))
+    /// Call it inside `write`.
+    private func put(_ subscription: Subscription, among records: [StoredSubscription]) throws {
+        try put(among: records, new: StoredSubscription(id: subscription.id)) { $0.update(from: subscription) }
     }
+
+    private func records(of id: UUID) throws -> [StoredSubscription] { try records(#Predicate { $0.id == id }) }
 }

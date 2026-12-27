@@ -48,6 +48,7 @@ extension Workspace {
         case .added: "Undo add"
         case .edited: "Undo edit"
         case .changedState: "Undo change of state"
+        case .addedCharge: "Undo add Charge"
         case .confirmedCharge: "Undo confirmation of a Charge"
         case nil: "Undo"
         }

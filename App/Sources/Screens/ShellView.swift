@@ -60,11 +60,10 @@ struct ShellView: View {
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
-            if let subscription {
-                SubscriptionDetailView(subscription: subscription, back: nil)
-                    .id(subscription.id)
+            if hasSelection {
+                detail(of: workspace.opened, back: nil).id(workspace.opened)
             } else {
-                Text("Select a Subscription")
+                Text("Select a Subscription or Usage-based Service")
                     .textStyle(.small)
                     .foregroundStyle(ThemeColor.mutedForeground)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -75,9 +74,9 @@ struct ShellView: View {
     private var oneColumn: some View {
         ZStack {
             SubscriptionListView()
-                .accessibilityHidden(subscription != nil)
-            if let subscription {
-                SubscriptionDetailView(subscription: subscription, back: { workspace.closeDetail() })
+                .accessibilityHidden(hasSelection)
+            if hasSelection {
+                detail(of: workspace.opened, back: { workspace.closeDetail() })
                     .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
                     .transition(.move(edge: .trailing))
                     .simultaneousGesture(swipeBack)
@@ -93,16 +92,30 @@ struct ShellView: View {
         }
     }
 
-    @ViewBuilder private var peek: some View {
-        if let peeked = workspace.peeked {
-            PeekPanel(subscription: peeked)
-                .frame(maxWidth: isOneColumn ? .infinity : 480, maxHeight: isOneColumn ? height * 0.6 : 560)
-                .padding(isOneColumn ? 8 : 16)
+    @ViewBuilder private func detail(of id: UUID?, back: (() -> Void)?) -> some View {
+        if let subscription = id.flatMap({ library.subscriptions[$0] }) {
+            SubscriptionDetailView(subscription: subscription, back: back)
+        } else if let service = id.flatMap({ library.usageBasedServices[$0] }) {
+            UsageBasedServiceDetailView(service: service, back: back)
         }
     }
 
-    private var subscription: Subscription? {
-        workspace.opened.flatMap { library.subscriptions[$0] }
+    private var hasSelection: Bool {
+        workspace.opened.map { library.subscriptions[$0] != nil || library.usageBasedServices[$0] != nil } ?? false
+    }
+
+    /// Shows what the keyboard is on over the window, while the list keeps the keyboard.
+    @ViewBuilder private var peek: some View {
+        if let peeked = workspace.peeked {
+            detail(of: peeked, back: nil)
+                .id(peeked)
+                .background(ThemeColor.popover)
+                .menuSurface()
+                .frame(maxWidth: isOneColumn ? .infinity : 480, maxHeight: isOneColumn ? height * 0.6 : 560)
+                .padding(isOneColumn ? 8 : 16)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Peek")
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 import SubsflowCore
 import SwiftUI
 
-/// The sidebar: search, Categories, and the Subscriptions in the chosen one.
+/// The sidebar: totals, search, Categories, and the Subscriptions and Usage-based Services in the chosen one.
 struct SubscriptionListView: View {
     @Environment(Library.self) private var library
     @Environment(Workspace.self) private var workspace
@@ -17,19 +17,22 @@ struct SubscriptionListView: View {
                     .kerning(-0.35)
                     .foregroundStyle(ThemeColor.sidebarForeground)
                 Spacer(minLength: 0)
-                Button { workspace.addSubscription() } label: { Icon(.plus) }
+                ThemeMenu(entries: addEntries) { Icon(.plus) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
-                    .accessibilityLabel("Add Subscription")
+                    .accessibilityLabel("Add")
             }
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
+                        totals
                         SidebarSearchField(
                             prompt: "Search", text: $workspace.query.search, focusRequest: workspace.searchRequest
-                        ) { workspace.move(by: 1) }
+                        ) { workspace.focusFirst() }
+                        .id(searchField)
                         categories.padding(.top, 8)
                         listHeader
                         list
+                        usageBasedServices
                     }
                     .padding(.horizontal, Metrics.sidebarInset)
                     .padding(.bottom, Metrics.sidebarInset)
@@ -38,51 +41,78 @@ struct SubscriptionListView: View {
                 .onChange(of: workspace.focused) { _, focused in
                     if let focused, workspace.showsFocus { scroll.scrollTo(focused) }
                 }
-                .onChange(of: workspace.peeked?.id) { _, peeked in
+                .onChange(of: workspace.peeked) { _, peeked in
                     // In one column the preview covers the lower part of the list.
                     if let peeked, workspace.isOneColumn { scroll.scrollTo(peeked, anchor: .top) }
                 }
+                .onChange(of: workspace.searchRequest) { scroll.scrollTo(searchField) }
             }
+            if case .off(let reason) = library.syncStatus { SyncNotice(reason: reason) }
         }
         .background { Rectangle().fill(ThemeColor.sidebar).ignoresSafeArea() }
-        .onChange(of: workspace.visible.map(\.id)) { workspace.forgetHiddenRows() }
+        .onChange(of: workspace.rows) { workspace.forgetHiddenRows() }
+    }
+
+    private let searchField = "search"
+
+    private var addEntries: [MenuEntry] {
+        [
+            .item("Add Subscription", shortcut: "C") { workspace.addSubscription() },
+            .item("Add Usage-based Service") { workspace.addUsageBasedService() },
+        ]
+    }
+
+    @ViewBuilder private var totals: some View {
+        let totals = library.subscriptions.totals
+        let services = library.usageBasedServices.matching()
+        if !totals.isEmpty || !services.isEmpty {
+            TotalsView(totals: totals, usage: services.isEmpty ? nil : library.spentThisMonth(on: services))
+                .padding(.top, 4)
+                .padding(.bottom, 12)
+        }
     }
 
     private var categories: some View {
         VStack(spacing: 1) {
             SidebarNavigationRow(
-                title: "All", icon: .layers, count: library.subscriptions.count(in: nil),
+                title: "All", icon: .layers, count: count(in: nil),
                 isCurrent: query.category == nil
             ) { workspace.query.category = nil }
             ForEach(Category.allCases, id: \.self) { category in
                 SidebarNavigationRow(
-                    title: category.name, icon: category.icon, count: library.subscriptions.count(in: category),
+                    title: category.name, icon: category.icon, count: count(in: category),
                     isCurrent: query.category == category
                 ) { workspace.query.category = category }
             }
         }
     }
 
+    private func count(in category: Category?) -> Int {
+        library.subscriptions.count(in: category) + library.usageBasedServices.count(in: category)
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .textStyle(.extraSmall, .medium)
+            .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private var listHeader: some View {
-        Group {
-            if workspace.selected.isEmpty { title } else { SelectionHeader() }
+        HStack(spacing: 0) {
+            if workspace.selected.isEmpty {
+                sectionTitle("Subscriptions")
+                Spacer(minLength: 0)
+                ThemeMenu(entries: [.label("Sort by")] + orderEntries) { Icon(.sort, size: 14) }
+                    .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
+                    .accessibilityLabel("Sort by, \(query.order.name)")
+            } else {
+                SelectionHeader()
+            }
         }
         .padding(.leading, Metrics.rowInset)
         .padding(.top, 10)
         .padding(.bottom, 2)
-    }
-
-    private var title: some View {
-        HStack(spacing: 0) {
-            Text(query.category?.name ?? "All Subscriptions")
-                .textStyle(.extraSmall, .medium)
-                .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            ThemeMenu(entries: [.label("Sort by")] + orderEntries) { Icon(.sort, size: 14) }
-                .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
-                .accessibilityLabel("Sort by, \(query.order.name)")
-        }
     }
 
     private var orderEntries: [MenuEntry] {
@@ -92,7 +122,7 @@ struct SubscriptionListView: View {
     }
 
     @ViewBuilder private var list: some View {
-        let subscriptions = workspace.visible
+        let subscriptions = workspace.visibleSubscriptions
         let selected = Set(workspace.selected.map(\.id))
         if let problem = library.problem {
             ProblemText(text: problem).padding(.horizontal, Metrics.rowInset)
@@ -110,6 +140,25 @@ struct SubscriptionListView: View {
                     isFocused: workspace.showsFocus && workspace.focused == subscription.id,
                     isSelected: selected.contains(subscription.id)
                 ) { workspace.open(subscription.id) }
+            }
+        }
+    }
+
+    @ViewBuilder private var usageBasedServices: some View {
+        let services = workspace.visibleServices
+        if !services.isEmpty {
+            sectionTitle("Usage-based Services")
+                .padding(.horizontal, Metrics.rowInset)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+            LazyVStack(spacing: 1) {
+                ForEach(services) { service in
+                    UsageBasedServiceRow(
+                        service: service, spent: library.spentThisMonth(on: [service]),
+                        isCurrent: workspace.opened == service.id,
+                        isFocused: workspace.showsFocus && workspace.focused == service.id
+                    ) { workspace.open(service.id) }
+                }
             }
         }
     }

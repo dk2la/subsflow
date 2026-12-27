@@ -190,4 +190,36 @@ import Testing
 
         #expect(try await core.subscriptions().matching() == [kept])
     }
+
+    /// Each step in between saves the Charges that were expected until then.
+    @Test func undoingSeveralStepsAcrossRenewalsLeavesNoTrace() async throws {
+        let id = try await core.add(.sample(price: Money(850, "EUR"), next: "2027-01-31")).id
+        try await core.edit(id, .sample(price: Money(85, "EUR"), next: "2027-01-31"))
+        clock.set("2027-02-05")
+        try await core.changeState(of: id, to: .ended)
+        clock.set("2027-03-05")
+
+        try await core.undo()
+        try await core.undo()
+        #expect(try await core.charges().of(id).map(\.amount) == [Money(850, "EUR"), Money(850, "EUR")])
+        #expect(try await current(id).details.renewal.next == .on("2027-03-31"))
+
+        try await core.undo()
+        #expect(try await core.charges().of(id).isEmpty)
+    }
+
+    // MARK: Usage-based Services
+
+    @Test func aUsageBasedServiceAndItsChargesCanBeUndone() async throws {
+        let service = try await core.add(UsageBasedServiceDetails(name: "Cloudy", category: .work))
+        try await core.edit(service.id, UsageBasedServiceDetails(name: "Cloudier", category: .home))
+        try await core.addCharge(ChargeDetails(amount: Money(5, "USD"), day: .on("2027-01-09")), to: service.id)
+
+        #expect(try await core.undo() == UndoableChange(.addedCharge, [service.id]))
+        #expect(try await core.charges().of(service.id).isEmpty)
+        #expect(try await core.undo() == UndoableChange(.edited, [service.id]))
+        #expect(try await core.usageBasedServices().matching() == [service])
+        #expect(try await core.undo() == UndoableChange(.added, [service.id]))
+        #expect(try await core.usageBasedServices().matching().isEmpty)
+    }
 }

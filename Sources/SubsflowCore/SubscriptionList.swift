@@ -45,7 +45,7 @@ public struct SubscriptionQuery: Hashable, Sendable {
 public enum SubscriptionOrder: Hashable, Sendable, CaseIterable {
     /// Soonest first. Those that no longer renew come last: Cancelled ones by their last usable day, then Ended ones.
     case nextRenewal
-    /// Highest price of one renewal first, one currency after the other, because prices are never converted.
+    /// Highest monthly cost first, one currency after the other, because prices are never converted.
     case price
     case name
 
@@ -59,8 +59,8 @@ public enum SubscriptionOrder: Hashable, Sendable, CaseIterable {
             return left.renewal.next < right.renewal.next
         case .price where left.price.currency != right.price.currency:
             return left.price.currency < right.price.currency
-        case .price where left.price.amount != right.price.amount:
-            return left.price.amount > right.price.amount
+        case .price where left.yearlyCost != right.yearlyCost:
+            return left.yearlyCost > right.yearlyCost
         default:
             let names = left.name.localizedStandardCompare(right.name)
             if names != .orderedSame { return names == .orderedAscending }

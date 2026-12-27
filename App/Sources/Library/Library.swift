@@ -6,6 +6,7 @@ import SubsflowCore
 @Observable
 final class Library {
     private(set) var subscriptions = SubscriptionList()
+    private(set) var usageBasedServices = UsageBasedServiceList()
     private(set) var charges = ChargeHistory()
     /// The day the rest was loaded for.
     private(set) var today: CalendarDay
@@ -13,11 +14,19 @@ final class Library {
     private(set) var problem: String?
     /// What `undo()` would take back.
     private(set) var undoable: UndoableChange?
-    private let core: Subsflow
+    /// Whether changes reach the owner's other devices.
+    var syncStatus = SyncStatus.off(.notSetUp)
+    private(set) var core: Subsflow
 
     init(core: Subsflow) {
         self.core = core
         today = core.today
+    }
+
+    /// Goes on with another core on the same data.
+    func use(_ core: Subsflow) async {
+        self.core = core
+        await reload()
     }
 
     /// Asks the core again. Needed after any change that doesn't go through this class, and on a new day.
@@ -25,7 +34,9 @@ final class Library {
         undoable = await core.undoable
         do {
             let (subscriptions, charges) = (try await core.subscriptions(), try await core.charges())
+            let services = try await core.usageBasedServices()
             (self.subscriptions, self.charges, today, problem) = (subscriptions, charges, core.today, nil)
+            usageBasedServices = services
         } catch {
             problem = error.localizedDescription
         }

@@ -14,15 +14,16 @@ extension AppAction {
         },
         AppAction(
             title: "Peek", group: .subscription, icon: .eye, hotkeys: [.special(.space)],
-            isAvailable: { $0.focused != nil && !($0.isOneColumn && $0.opened != nil) },
+            isAvailable: \.isOnRow,
             perform: { $0.setPeeking(!$0.isPeeking) },
             // A tap keeps it open, holding the key shows it only for as long as that.
             release: { if $1 > 0.35 { $0.setPeeking(false) } }),
         AppAction(
             title: "Edit…", group: .subscription, icon: .pencil, hotkeys: [.key("e")],
-            isAvailable: { $0.targets.count == 1 }
+            isAvailable: { $0.targets.count == 1 || $0.targetService != nil }
         ) { workspace in
             if let target = workspace.targets.first { workspace.edit(target) }
+            if let service = workspace.targetService { workspace.edit(service) }
         },
         AppAction(
             title: "Change state…", group: .subscription, icon: .state, hotkeys: [.key("s")],
@@ -30,11 +31,11 @@ extension AppAction {
         ) { $0.chooseState() },
         AppAction(
             title: "Select", group: .subscription, icon: .select, hotkeys: [.key("x")],
-            isAvailable: { $0.focused != nil && !($0.isOneColumn && $0.opened != nil) }
+            isAvailable: \.isOnSubscription
         ) { $0.toggleSelected() },
         AppAction(
             title: "Select all", group: .subscription, icon: .select, hotkeys: [.key("a", .command)],
-            isAvailable: { !$0.visible.isEmpty && !($0.isOneColumn && $0.opened != nil) }
+            isAvailable: { !$0.visibleSubscriptions.isEmpty && !$0.isListHidden }
         ) { $0.selectAll() },
     ]
 }

@@ -6,6 +6,7 @@ public struct UndoableChange: Hashable, Sendable {
         case added
         case edited
         case changedState
+        case addedCharge
         case confirmedCharge
     }
 
@@ -19,7 +20,7 @@ public struct UndoableChange: Hashable, Sendable {
     }
 }
 
-/// What the owner did since the app was opened, latest last. It isn't stored.
+/// What the owner did with this core, latest last. It isn't stored.
 actor UndoHistory {
     struct Step: Sendable {
         let change: UndoableChange
@@ -53,7 +54,9 @@ extension Subsflow {
             try await step.undo(self)
         } catch {
             // What is gone stays gone, so trying again would only block the earlier steps.
-            let isGone = error as? SubscriptionError == .notFound || error as? ChargeError == .notFound
+            let isGone =
+                error as? SubscriptionError == .notFound || error as? ChargeError == .notFound
+                || error as? UsageBasedServiceError == .notFound
             if !isGone { await history.append(step) }
             throw error
         }
@@ -67,6 +70,16 @@ extension Subsflow {
 
     func deleteSubscription(_ id: Subscription.ID) async throws {
         guard try await storage.deleteSubscription(id) else { throw SubscriptionError.notFound }
+        try await deleteCharges(of: id)
+    }
+
+    func deleteUsageBasedService(_ id: UsageBasedService.ID) async throws {
+        guard try await storage.deleteUsageBasedService(id) else { throw UsageBasedServiceError.notFound }
+        try await deleteCharges(of: id)
+    }
+
+    private func deleteCharges(of itemID: UUID) async throws {
+        try await storage.deleteCharges(Set(storage.charges().filter { $0.itemID == itemID }.map(\.id)))
     }
 }
 
@@ -111,7 +124,7 @@ extension Subsflow {
         let unwanted = try await storage.charges().filter {
             change.affectsCharges && $0.itemID == id && !change.charges.contains($0.id)
         }
-        let found = try await storage.updateSubscription(id, deleting: Set(unwanted.map(\.id))) {
+        let found = try await storage.updateSubscription(id, deletingExpected: Set(unwanted.map(\.id))) {
             var details = change.before.details
             if change.affectsCharges {
                 $0.state = change.before.state

@@ -14,6 +14,7 @@ enum IconName: String {
     case state = "circle-dot"
     case undo = "undo-2"
     case close = "x"
+    case cloudOff = "cloud-off"
     case house
     case layers
     case more = "ellipsis"

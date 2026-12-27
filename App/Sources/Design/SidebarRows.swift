@@ -112,12 +112,15 @@ struct SidebarSearchField: View {
             .focused($isFocused)
             .textStyle(.small, .medium)
             .onSubmit {
-                endTextEditing()
-                submit()
+                // On the Mac the field takes the keyboard back right after this.
+                Task {
+                    endTextEditing()
+                    submit()
+                }
             }
             .onKeyPress(.escape) {
                 text = ""
-                endTextEditing()
+                isFocused = false
                 return .handled
             }
         }
