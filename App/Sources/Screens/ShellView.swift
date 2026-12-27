@@ -5,7 +5,8 @@ import SwiftUI
 struct ShellView: View {
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selection: Subscription.ID?
+    /// The id of a Subscription or a Usage-based Service.
+    @State private var selection: UUID?
     @State private var sidebarWidth = Metrics.sidebarWidth
     @State private var width: CGFloat = 0
 
@@ -44,11 +45,10 @@ struct ShellView: View {
                 .frame(width: sidebarWidth)
                 .overlay(alignment: .trailing) { SidebarResizeHandle(width: $sidebarWidth) }
                 .zIndex(1)
-            if let subscription {
-                SubscriptionDetailView(subscription: subscription, back: nil)
-                    .id(subscription.id)
+            if hasSelection {
+                detail(back: nil).id(selection)
             } else {
-                Text("Select a Subscription")
+                Text("Select a Subscription or Usage-based Service")
                     .textStyle(.small)
                     .foregroundStyle(ThemeColor.mutedForeground)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,9 +59,9 @@ struct ShellView: View {
     private var oneColumn: some View {
         ZStack {
             SubscriptionListView(selection: $selection)
-                .accessibilityHidden(subscription != nil)
-            if let subscription {
-                SubscriptionDetailView(subscription: subscription, back: { selection = nil })
+                .accessibilityHidden(hasSelection)
+            if hasSelection {
+                detail(back: { selection = nil })
                     .background { Rectangle().fill(ThemeColor.background).ignoresSafeArea() }
                     .transition(.move(edge: .trailing))
                     .simultaneousGesture(swipeBack)
@@ -77,8 +77,22 @@ struct ShellView: View {
         }
     }
 
+    @ViewBuilder private func detail(back: (() -> Void)?) -> some View {
+        if let subscription {
+            SubscriptionDetailView(subscription: subscription, back: back)
+        } else if let service {
+            UsageBasedServiceDetailView(service: service, back: back)
+        }
+    }
+
+    private var hasSelection: Bool { subscription != nil || service != nil }
+
     private var subscription: Subscription? {
         selection.flatMap { library.subscriptions[$0] }
+    }
+
+    private var service: UsageBasedService? {
+        selection.flatMap { library.usageBasedServices[$0] }
     }
 }
 
