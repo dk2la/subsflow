@@ -4,7 +4,7 @@ import SwiftUI
 /// One Subscription in the list.
 struct SubscriptionRow: View {
     let subscription: Subscription
-    /// The latest the owner hasn't seen. It takes the place of the Mailbox.
+    /// The latest the owner hasn't seen. It takes the place of the interval and Mailbox.
     let notice: Notice?
     let today: CalendarDay
     let isCurrent: Bool
@@ -27,18 +27,20 @@ struct SubscriptionRow: View {
             }
         } bottom: {
             StateLabel(state: subscription.state)
-            Text(details.renewal.interval.text)
-                .textStyle(.extraSmall)
-                .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
-                .layoutPriority(1)
             if let notice {
                 Text(notice.kind.shortText)
                     .textStyle(.extraSmall, .medium)
                     .foregroundStyle(ThemeColor.warning)
-            } else if let source = subscription.source {
-                Text(source.mailbox)
+            } else {
+                Text(details.renewal.interval.text)
                     .textStyle(.extraSmall)
-                    .foregroundStyle(ThemeColor.sidebarMutedForeground)
+                    .foregroundStyle(ThemeColor.sidebarSecondaryLabel)
+                    .layoutPriority(1)
+                if let source = subscription.source {
+                    Text(source.mailbox)
+                        .textStyle(.extraSmall)
+                        .foregroundStyle(ThemeColor.sidebarMutedForeground)
+                }
             }
             Spacer(minLength: 0)
             Text(details.price.text)

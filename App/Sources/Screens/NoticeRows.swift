@@ -55,7 +55,7 @@ extension Notice.Kind {
     var shortText: String {
         switch self {
         case .priceChange: "Price changed"
-        case .chargeAfterCancelling: "Charged after cancelling"
+        case .chargeAfterCancelling: "Charged again"
         }
     }
 }
