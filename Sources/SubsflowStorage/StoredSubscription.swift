@@ -19,12 +19,14 @@ final class StoredSubscription {
     var renewalDayOfMonth = 1
     var category = ""
     var state = SubscriptionState.active.rawValue
+    /// True once it was deleted. The record stays, so that it doesn't come back from another device.
+    var isRemoved = false
 
     init(id: UUID) { self.id = id }
 
-    /// Nil if the record can't be understood, such as one saved by a newer version of the app.
+    /// Nil if it was deleted, or can't be understood, such as one saved by a newer version of the app.
     var subscription: Subscription? {
-        guard let amount = Decimal(stored: amount),
+        guard !isRemoved, let amount = Decimal(stored: amount),
             let unit = RenewalInterval.Unit(rawValue: intervalUnit),
             let next = CalendarDay(nextRenewal),
             let category = SubsflowCore.Category(rawValue: category),
@@ -43,6 +45,7 @@ final class StoredSubscription {
     func update(from subscription: Subscription) {
         let details = subscription.details
         saved = Date()
+        isRemoved = false
         name = details.name
         amount = details.price.amount.stored
         currency = details.price.currency
@@ -69,10 +72,18 @@ extension SwiftDataStorage {
     public func updateSubscription(
         _ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge]
     ) throws -> Bool {
+        try updateSubscription(id, deleting: [], change)
+    }
+
+    public func updateSubscription(
+        _ id: Subscription.ID, deleting unwanted: Set<Charge.ID>,
+        _ change: @Sendable (inout Subscription) throws -> [Charge]
+    ) throws -> Bool {
         guard var subscription = try records(of: id).first?.subscription else { return false }
         let charges = try change(&subscription)
         try write {
             try put(subscription)
+            try deleteExpected(unwanted)
             try insertMissing(charges)
         }
         return true

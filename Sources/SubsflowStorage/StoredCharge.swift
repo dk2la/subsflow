@@ -15,12 +15,14 @@ final class StoredCharge {
     var amount = "0"
     var currency = ""
     var status = ""
+    /// True once it was deleted. The record stays, so that it doesn't come back from another device.
+    var isRemoved = false
 
     init(id: String) { self.id = id }
 
-    /// Nil if the record can't be understood, such as one saved by a newer version of the app.
+    /// Nil if it was deleted, or can't be understood, such as one saved by a newer version of the app.
     var charge: Charge? {
-        guard let amount = Decimal(stored: amount), let day = CalendarDay(day),
+        guard !isRemoved, let amount = Decimal(stored: amount), let day = CalendarDay(day),
             let status = Charge.Status(rawValue: status)
         else { return nil }
         return Charge(id: id, itemID: itemID, day: day, amount: Money(amount, currency), status: status)
@@ -28,6 +30,7 @@ final class StoredCharge {
 
     func update(from charge: Charge) {
         saved = Date()
+        isRemoved = false
         itemID = charge.itemID
         day = charge.day.description
         amount = charge.amount.amount.stored
@@ -35,10 +38,11 @@ final class StoredCharge {
         status = charge.status.rawValue
     }
 
-    /// Of several records for one Charge, one that is only expected gives way. Otherwise the latest wins.
+    private var isEvidence: Bool { status != Charge.Status.expected.rawValue && !isRemoved }
+
+    /// Of several records for one Charge, a confirmed one that wasn't deleted wins. Otherwise the latest does.
     static func isBetter(_ a: StoredCharge, _ b: StoredCharge) -> Bool {
-        let expected = Charge.Status.expected.rawValue
-        return (a.status == expected) == (b.status == expected) ? a.saved > b.saved : b.status == expected
+        a.isEvidence == b.isEvidence ? a.saved > b.saved : a.isEvidence
     }
 }
 
@@ -67,10 +71,21 @@ extension SwiftDataStorage {
 
     /// Adds the Charges whose ids aren't there yet. Call it inside `write`.
     func insertMissing(_ charges: [Charge]) throws {
-        for charge in charges where try records(ofCharge: charge.id).isEmpty {
-            let record = StoredCharge(id: charge.id)
-            modelContext.insert(record)
+        for charge in charges {
+            let records = try records(ofCharge: charge.id)
+            guard records.allSatisfy(\.isRemoved) else { continue }
+            let record = records.first ?? StoredCharge(id: charge.id)
+            if records.isEmpty { modelContext.insert(record) }
             record.update(from: charge)
+        }
+    }
+
+    /// Marks the Charges with these ids as deleted, except confirmed ones. Call it inside `write`.
+    func deleteExpected(_ ids: Set<Charge.ID>) throws {
+        for id in ids {
+            let records = try records(ofCharge: id)
+            guard records.first?.charge?.status == .expected else { continue }
+            for record in records { (record.isRemoved, record.saved) = (true, Date()) }
         }
     }
 

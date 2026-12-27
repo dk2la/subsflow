@@ -6,6 +6,7 @@ public struct Subsflow: Sendable {
     let storage: any Storage
     let now: @Sendable () -> Date
     let timeZone: @Sendable () -> TimeZone
+    let history = UndoHistory()
 
     /// - Parameters:
     ///   - now: the clock.

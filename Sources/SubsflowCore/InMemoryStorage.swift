@@ -26,11 +26,24 @@ public actor InMemoryStorage: Storage {
     public func updateSubscription(_ id: Subscription.ID, _ change: @Sendable (inout Subscription) throws -> [Charge])
         rethrows -> Bool
     {
+        try updateSubscription(id, deleting: [], change)
+    }
+
+    public func updateSubscription(
+        _ id: Subscription.ID, deleting unwanted: Set<Charge.ID>,
+        _ change: @Sendable (inout Subscription) throws -> [Charge]
+    ) rethrows -> Bool {
         guard var subscription = tracked[id] else { return false }
         let charges = try change(&subscription)
+        for id in unwanted where taken[id]?.status == .expected { taken[id] = nil }
         tracked[id] = subscription
         for charge in charges where taken[charge.id] == nil { taken[charge.id] = charge }
         return true
+    }
+
+    public func deleteSubscription(_ id: Subscription.ID) -> Bool {
+        taken = taken.filter { $1.itemID != id }
+        return tracked.removeValue(forKey: id) != nil
     }
 
     public func charges() -> [Charge] { Array(taken.values) }

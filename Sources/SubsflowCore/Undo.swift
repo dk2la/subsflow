@@ -1,0 +1,126 @@
+import Foundation
+
+/// Something the owner did that can still be undone.
+public struct UndoableChange: Hashable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        case added
+        case edited
+        case changedState
+        case confirmedCharge
+    }
+
+    public var kind: Kind
+    /// What was changed.
+    public var items: [UUID]
+
+    public init(_ kind: Kind, _ items: [UUID]) {
+        self.kind = kind
+        self.items = items
+    }
+}
+
+/// What the owner did since the app was opened, latest last. It isn't stored.
+actor UndoHistory {
+    struct Step: Sendable {
+        let change: UndoableChange
+        let undo: @Sendable (Subsflow) async throws -> Void
+    }
+
+    private var steps: [Step] = []
+
+    var last: UndoableChange? { steps.last?.change }
+
+    func append(_ step: Step) {
+        steps.append(step)
+        if steps.count > 100 { steps.removeFirst() }
+    }
+
+    /// Taken out before it is undone, so that two quick calls undo two steps and not the same one twice.
+    func takeLast() -> Step? { steps.popLast() }
+}
+
+extension Subsflow {
+    /// What `undo()` would take back. Only what the owner did counts, not what a Scan or a passing renewal did.
+    public var undoable: UndoableChange? {
+        get async { await history.last }
+    }
+
+    /// Takes back the latest thing the owner did. Nil if there is nothing left to undo.
+    @discardableResult
+    public func undo() async throws -> UndoableChange? {
+        guard let step = await history.takeLast() else { return nil }
+        do {
+            try await step.undo(self)
+        } catch {
+            // What is gone stays gone, so trying again would only block the earlier steps.
+            let isGone = error as? SubscriptionError == .notFound || error as? ChargeError == .notFound
+            if !isGone { await history.append(step) }
+            throw error
+        }
+        return step.change
+    }
+
+    /// Makes something the owner did undoable. `undo` runs once the later steps have been undone.
+    func record(_ change: UndoableChange, undo: @escaping @Sendable (Subsflow) async throws -> Void) async {
+        await history.append(UndoHistory.Step(change: change, undo: undo))
+    }
+
+    func deleteSubscription(_ id: Subscription.ID) async throws {
+        guard try await storage.deleteSubscription(id) else { throw SubscriptionError.notFound }
+    }
+}
+
+/// What the owner's change did to one Subscription.
+struct SubscriptionChange: Sendable {
+    let before: Subscription
+    let after: Subscription
+    /// The Charges there were before.
+    let charges: Set<Charge.ID>
+
+    /// Whether it affects when or how much is charged.
+    var affectsCharges: Bool {
+        before.state != after.state || before.details.price != after.details.price
+            || before.details.renewal != after.details.renewal
+    }
+}
+
+extension Subsflow {
+    /// Makes changes to Subscriptions undoable, as one step.
+    func record(_ kind: UndoableChange.Kind, _ changes: [SubscriptionChange]) async {
+        let changes = changes.filter { $0.before != $0.after }
+        guard !changes.isEmpty else { return }
+        await record(UndoableChange(kind, changes.map(\.before.id))) { core in
+            try await core.forEachFound(changes) { try await core.takeBack($0) }
+        }
+    }
+
+    /// Skips those that no longer exist. Throws `notFound` only if none of them does.
+    func forEachFound<Item>(_ items: [Item], _ action: (Item) async throws -> Void) async throws {
+        var missing = 0
+        for item in items {
+            do { try await action(item) } catch SubscriptionError.notFound { missing += 1 }
+        }
+        if missing > 0, missing == items.count { throw SubscriptionError.notFound }
+    }
+
+    /// Puts back the details as they were, and the state and Charges if the change affected them. Renewals that have
+    /// passed since are then accounted for as if the change had never been made.
+    private func takeBack(_ change: SubscriptionChange) async throws {
+        let today = today
+        let id = change.before.id
+        let unwanted = try await storage.charges().filter {
+            change.affectsCharges && $0.itemID == id && !change.charges.contains($0.id)
+        }
+        let found = try await storage.updateSubscription(id, deleting: Set(unwanted.map(\.id))) {
+            var details = change.before.details
+            if change.affectsCharges {
+                $0.state = change.before.state
+            } else {
+                (details.price, details.renewal) = ($0.details.price, $0.details.renewal)
+            }
+            $0.details = details
+            return $0.catchUp(to: today)
+        }
+        guard found else { throw SubscriptionError.notFound }
+    }
+}
