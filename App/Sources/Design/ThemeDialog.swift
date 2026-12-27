@@ -139,6 +139,10 @@ private struct DialogOverlay: View {
                     .frame(maxWidth: isCompact ? .infinity : Metrics.dialogMaxWidth)
                     .dialogSurface(cornerRadius: isCompact ? 0 : Radius.doubleExtraLarge)
                     .padding(isCompact ? 0 : 16)
+                    #if os(macOS)
+                    // Keeps a dialog in a low window clear of the window buttons.
+                    .padding(.top, isCompact ? Metrics.topBarHeight : 0)
+                    #endif
                     .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(.isModal)
                     .transition(.opacity.combined(with: .scale(reduceMotion ? 1 : 0.98)))
