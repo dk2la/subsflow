@@ -186,6 +186,31 @@ import Testing
             try await connected(phone, on: "2026-12-26").mailboxes().map(\.lastScan) == [CalendarDay("2026-12-26")!.date])
     }
 
+    /// Neither knows of the other's Scan until they sync.
+    @Test(arguments: [true, false])
+    func automaticScansOfOneMailboxOnBothDevicesCreateNoDuplicates(phoneIsLast: Bool) async throws {
+        let first = try connected(phone, on: "2026-12-24")
+        try await first.connect("owner@example.com", appPassword: Secret("made up"))
+        try await first.scan("owner@example.com", .last(days: 0))
+        try iCloud.sync(phone, mac)
+
+        for device in [phone, mac] {
+            let core = try connected(device, on: "2026-12-26")
+            for mailbox in try await core.mailboxesDueForScan() { try await core.scan(mailbox.id, isAutomatic: true) }
+            try await core.confirm(try #require(try await core.findings().first).id, as: rent())
+        }
+        if phoneIsLast { try iCloud.sync(mac, phone) } else { try iCloud.sync(phone, mac) }
+
+        for device in [phone, mac] {
+            let core = try connected(device, on: "2026-12-26")
+            let id = try #require(try await core.subscriptions().matching().first).id
+            #expect(try await core.subscriptions().count(in: nil) == 1)
+            #expect(try await core.charges().of(id).count == 1)
+            #expect(try await core.findings().isEmpty)
+            #expect(try await core.mailboxesDueForScan().isEmpty, "A Scan on either device counts")
+        }
+    }
+
     @Test func confirmingAFindingOnBothDevicesGivesOneItem() async throws {
         let rent = rent()
         for device in [phone, mac] {

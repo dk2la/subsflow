@@ -23,7 +23,9 @@ Several Gmail mailboxes. Each one uses either option, and you can switch at any 
 
 ### Scanning
 - You start the first scan and choose its time range.
-- Later scans run when you open the app and about once a day in the background. iOS decides the exact time. There is also a "Scan now" button.
+- Later scans run when you open the app and about once a day in the background. iOS decides the exact time. On the Mac the app must be running, but needs no window. There is also a "Scan now" button.
+- Coming back to the app Scans again only if an hour has passed since the last Scan on any device.
+- An automatic Scan that fails is tried again later and says so quietly on its Mailbox. If the on-device model can't be used at that moment, its Receipts are left for the next Scan, not put in the review list.
 - The app never changes or deletes email.
 
 ### Reading receipts

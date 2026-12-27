@@ -8,16 +8,44 @@ import SubsflowStorage
 final class OwnerData {
     /// Nil until it is known whether iCloud can be used.
     private(set) var library: Result<Library, any Error>?
-    private var isOpening = false
+    private var opening: Task<Void, Never>?
     private var refreshing: Task<Void, Never>?
     private let reminders: Reminders
 
-    init(reminders: Reminders) { self.reminders = reminders }
+    private let backgroundTime = BackgroundTime()
 
-    /// Opens the data once, however many windows ask for it.
+    init(reminders: Reminders) {
+        self.reminders = reminders
+        backgroundTime.scan = { [weak self] in await self?.scanInBackground() }
+    }
+
+    /// Opens the data once, however many windows ask for it, and returns when it is open. If it couldn't be opened, such
+    /// as before the iPhone was first unlocked, this tries again.
     func open() async {
-        guard !isOpening else { return }
-        isOpening = true
+        if case .success = library { return }
+        if opening == nil {
+            opening = Task {
+                await openStore()
+                if case .success(let library) = library {
+                    library.scans.nextBackgroundScanChanged = backgroundTime.request
+                    library.scans.keepRunning = backgroundTime.finishInBackground
+                }
+                opening = nil
+            }
+        }
+        await opening?.value
+    }
+
+    /// Opens the data if needed, and runs the Scans that are due. Cancel the task to stop early.
+    func scanInBackground() async {
+        await open()
+        guard case .success(let library) = library else { return }
+        // First, in case the system ends the app before the Scans are done.
+        await library.scans.askForBackgroundTime()
+        await library.scanInBackground()
+    }
+
+    private func openStore() async {
         #if DEBUG
         // For trying the app without touching the owner's data: `memory`, or the path of another store.
         switch ProcessInfo.processInfo.environment["SUBSFLOW_STORE"] {
@@ -90,7 +118,7 @@ final class OwnerData {
         if environment["SUBSFLOW_FAKE_GMAIL"] != nil, environment["SUBSFLOW_STORE"] != nil {
             return Subsflow(
                 reader: FakeReceiptReader(), storage: storage, connector: FakeGmailConnector(), secrets: fakeSecrets,
-                openRouter: FakeOpenRouter(), readingSettings: fakeReadingSettings)
+                openRouter: FakeOpenRouter(), readingSettings: fakeReadingSettings, now: fakeClock)
         }
         #endif
         return Subsflow(
@@ -99,7 +127,12 @@ final class OwnerData {
     }
 
     #if DEBUG
-    private static let fakeSecrets = InMemorySecrets()
+    private static let fakeSecrets = FakeSecrets()
+    /// Runs ahead by `SUBSFLOW_HOURS_AHEAD`, to see what happens when a Scan is due.
+    private static let fakeClock: @Sendable () -> Date = {
+        let hours = ProcessInfo.processInfo.environment["SUBSFLOW_HOURS_AHEAD"].flatMap(Double.init) ?? 0
+        return { Date(timeIntervalSinceNow: hours * 3600) }
+    }()
     private static let fakeReadingSettings = InMemoryReadingSettings()
     private static let readingSettings = DeviceReadingSettings(suiteName: "subsflow-debug")
     #else

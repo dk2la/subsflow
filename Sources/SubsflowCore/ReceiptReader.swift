@@ -21,6 +21,9 @@ public enum ReadingResult: Hashable, Sendable {
     /// A normal result, not a failure. The reason is shown to the owner and stored, so it must not quote the
     /// email.
     case couldNotRead(reason: String)
+    /// The reader failed, and it isn't clear that the email is why. It may work at another moment, such as when the app is
+    /// no longer in the background. The same rules hold for the reason.
+    case readerFailed(reason: String)
 }
 
 public enum ReceiptReaderError: Error, Equatable, LocalizedError {

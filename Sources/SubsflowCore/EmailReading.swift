@@ -19,19 +19,26 @@ struct LikelyReceipt {
 /// has switched OpenRouter off.
 struct EmailReading {
     private let core: Subsflow
+    private let isAutomatic: Bool
     /// The reader that was found ready.
     private var ready: ReaderChoice?
     /// Why OpenRouter couldn't be used for a Receipt sent automatically. The rest of the Scan doesn't ask it again.
     private var openRouterProblem: String?
 
-    init(_ core: Subsflow) { self.core = core }
+    init(_ core: Subsflow, isAutomatic: Bool) {
+        self.core = core
+        self.isAutomatic = isAutomatic
+    }
 
     /// Throws `ReceiptReaderError` if the chosen reader can't be used now.
     mutating func checkReady() async throws { _ = try await chosenReader() }
 
+    /// In an automatic Scan the result can be `.readerFailed`, and the email is then left for a later Scan. When the owner
+    /// is there, such a Receipt counts as unreadable.
     mutating func read(_ receipt: LikelyReceipt) async throws -> ReadingResult {
         let (choice, reader) = try await chosenReader()
-        let result = try await reader.read(receipt.email)
+        var result = try await reader.read(receipt.email)
+        if case .readerFailed(let reason) = result, !isAutomatic { result = .couldNotRead(reason: reason) }
         guard choice == .onDevice, case .couldNotRead(let reason) = result else { return result }
         guard await core.readingSettings().sendsUnreadable else { return result }
         return try await send(receipt, unreadableBecause: reason)
@@ -51,13 +58,14 @@ struct EmailReading {
         return (choice, reader)
     }
 
-    /// A failure leaves the Receipt to the owner and doesn't stop the Scan, which can go on without OpenRouter.
+    /// A failure leaves the Receipt to the owner and doesn't stop the Scan, which can go on without OpenRouter. A locked
+    /// Keychain does stop it, because that passes by itself.
     private mutating func send(_ receipt: LikelyReceipt, unreadableBecause reason: String) async throws -> ReadingResult {
         if openRouterProblem == nil {
             do {
                 return try await core.openRouterReader().read(receipt.email)
             } catch {
-                if error is CancellationError || Task.isCancelled { throw error }
+                if error is CancellationError || error is SecretsLocked || Task.isCancelled { throw error }
                 openRouterProblem = error.localizedDescription
             }
         }
@@ -75,7 +83,7 @@ extension ScannedEmail {
                     items.filter { $0.kind != .oneTime }.map {
                         Receipt(mailbox: mailbox, emailID: header.id, date: $0.date ?? header.date, item: $0)
                     })
-            case .couldNotRead(let reason):
+            case .couldNotRead(let reason), .readerFailed(let reason):
                 .unreadable(
                     UnreadableReceipt(
                         mailbox: mailbox, emailID: header.id, date: header.date, sender: header.sender,

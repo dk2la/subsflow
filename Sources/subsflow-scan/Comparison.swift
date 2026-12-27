@@ -82,7 +82,7 @@ struct Comparison {
         switch result {
         case .read(.items([])): texts = ["not a Receipt"]
         case .read(.items(let items)): texts = items.map(Self.details)
-        case .read(.couldNotRead(let reason)): texts = ["COULD NOT READ: \(Output.clean(reason))"]
+        case .read(.couldNotRead(let reason)), .read(.readerFailed(let reason)): texts = ["COULD NOT READ: \(Output.clean(reason))"]
         case .failed(let reason): texts = ["FAILED: \(Output.clean(reason))"]
         case .notAsked: texts = ["not asked, see the warning at the top"]
         }

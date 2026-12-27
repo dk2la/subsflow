@@ -18,7 +18,7 @@ final class Reminders {
     private let settings: UserDefaults
     /// The core to ask next, while an update is still running.
     @ObservationIgnored private var waiting: Subsflow?
-    @ObservationIgnored private var isUpdating = false
+    @ObservationIgnored private var updating: Task<Void, Never>?
 
     private static let isOnKey = "remindersAreOn"
 
@@ -37,16 +37,21 @@ final class Reminders {
 
     /// Needed after any change to a Subscription, on this or another device, on a new day, and when the owner may have changed what the
     /// system allows.
+    ///
+    /// Returns once the reminders are up to date.
     func refresh(from core: Subsflow) async {
         waiting = core
         // One at a time, so that an earlier update never overwrites a later one.
-        guard !isUpdating else { return }
-        isUpdating = true
-        defer { isUpdating = false }
-        while let core = waiting {
-            waiting = nil
-            await update(from: core)
+        if updating == nil {
+            updating = Task {
+                while let core = waiting {
+                    waiting = nil
+                    await update(from: core)
+                }
+                updating = nil
+            }
         }
+        await updating?.value
     }
 
     private func update(from core: Subsflow) async {
@@ -54,8 +59,8 @@ final class Reminders {
             upcoming = try await core.reminders(limit: .max)
             let due = isOn ? try await core.reminders(limit: centre.limit) : []
             isAllowed = await centre.isAllowed()
-            // Asks only once there is something to remind the owner of.
-            if isAllowed == nil, !due.isEmpty { isAllowed = await centre.askToAllow() }
+            // Asks only once there is something to remind the owner of, and only while the owner is there to answer.
+            if isAllowed == nil, !due.isEmpty, !BackgroundTime.isInBackground { isAllowed = await centre.askToAllow() }
             try await centre.replaceAll(with: isAllowed == true ? due : [])
             problem = nil
         } catch {

@@ -149,6 +149,24 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
   `ended` loses its connection, `slow` takes a minute to sign in, and `kept` can't be removed from Composio. OpenRouter is made up too: it takes any key except `wrong`, reads the Thai Receipt and fails on the Russian
   one. This is left out of release builds.
 
+## Automatic Scans
+
+The core decides everything: `mailboxesDueForScan()` says what to Scan now, `nextBackgroundScan()` when to ask the
+system for time, and `scan(_:isAutomatic:)` what happens to a Receipt that can't be read at the moment. The gaps are an
+hour after a Scan and 15 minutes after one that failed or that the owner stopped.
+
+- **On opening** and on coming back, `Library.opened()` starts what is due. On the iPhone these Scans may finish after
+  the owner leaves, as long as iOS allows. An interrupted one carries on the next time.
+- **On the iPhone**, `BackgroundTime` asks for an app refresh (seconds) and a processing task (minutes), and
+  `SubsflowApp` handles both. iOS decides whether and when they run, and cancels them when the time is up.
+- **On the Mac**, macOS runs a check about every hour while the app is running, with or without a window. It Scans only
+  if a day has passed. Nothing runs after the owner quits the app.
+- A failure is shown in muted text on its Mailbox only (own choice). What the owner asks for takes the place of an
+  automatic Scan of the same Mailbox.
+- To try it, connect and Scan made-up Mailboxes with `SUBSFLOW_FAKE_GMAIL=1` and `SUBSFLOW_STORE` set to a file, then
+  open the app again with `SUBSFLOW_HOURS_AHEAD=25`, which sets the clock ahead. Addresses that start with `fades` or
+  `lapsed` then fail.
+
 ## Widgets
 
 The widget is the target `SubsflowWidget`, in `Widget`. It is a separate process and never opens the store, because a

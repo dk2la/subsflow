@@ -66,8 +66,9 @@ public struct OnDeviceReceiptReader: ReceiptReader {
         case LanguageModelError.contextSizeExceeded:
             return .couldNotRead(reason: "The email is too long for Apple's model.")
         default:
+            // Also what the system does to an app in the background, which it doesn't always say.
             // The error's own text could quote the email.
-            return .couldNotRead(reason: "Apple's model failed on this email (\(type(of: error))).")
+            return .readerFailed(reason: "Apple's model failed on this email (\(type(of: error))).")
         }
     }
 

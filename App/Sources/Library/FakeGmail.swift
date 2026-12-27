@@ -8,7 +8,8 @@ import SubsflowCore
 /// Accepts any address and any app password or Composio key except `wrong`. A Mailbox whose address starts with
 /// `broken` connects, but can't be Scanned, and one that starts with `ended` loses its connection. Composio's sign-in
 /// opens a harmless page and succeeds after a few seconds, or after a minute if the address starts with `slow`. An
-/// address that starts with `kept` can't be removed from Composio.
+/// address that starts with `kept` can't be removed from Composio. With `SUBSFLOW_HOURS_AHEAD`, one that starts with `fades`
+/// can't be reached, and one that starts with `lapsed` refuses the password.
 struct FakeGmailConnector: MailboxConnector {
     func open(_ mailbox: ConnectedMailbox, secret: Secret) -> any Mailbox {
         FakeGmailMailbox(address: mailbox.address, isRefused: secret.value == "wrong")
@@ -50,6 +51,12 @@ private struct FakeGmailMailbox: Mailbox {
         if address.hasPrefix("ended") {
             throw MailboxError.signInRefused("Google no longer gives access to \(address). Connect it again.")
         }
+        if ProcessInfo.processInfo.environment["SUBSFLOW_HOURS_AHEAD"] != nil {
+            if address.hasPrefix("fades") { throw MailboxError.unreachable("Gmail didn't answer in time. Try again.") }
+            if address.hasPrefix("lapsed") {
+                throw MailboxError.signInRefused("Google refused the app password for \(address).")
+            }
+        }
         return FakeEmail.all.indices.map { index in
             EmailHeader(
                 id: GmailMessageID(UInt64(index + 1)), sender: "Made up <billing@shop.example>",
@@ -59,6 +66,20 @@ private struct FakeGmailMailbox: Mailbox {
     }
 
     func text(of id: GmailMessageID) -> String? { "Made up" }
+}
+
+/// Knows an app password for every Mailbox, so that a store can be opened again.
+struct FakeSecrets: SecretStorage {
+    private let entered = InMemorySecrets()
+
+    func secret(_ key: SecretKey) async -> Secret? {
+        if let secret = await entered.secret(key) { return secret }
+        if case .appPassword = key { return Secret("made up") }
+        return nil
+    }
+
+    func save(_ secret: Secret, for key: SecretKey) async { await entered.save(secret, for: key) }
+    func remove(_ key: SecretKey) async { await entered.remove(key) }
 }
 
 struct FakeReceiptReader: ReceiptReader {
