@@ -44,6 +44,11 @@ final class FakeICloud {
     func exchange(_ device: Device) throws {
         _ = try device.storage()
         let context = try openStore(at: device.url)
+        // It may be used only on its own queue. Otherwise Core Data crashes now and then.
+        try context.performAndWait { try exchange(device, in: context) }
+    }
+
+    private func exchange(_ device: Device, in context: NSManagedObjectContext) throws {
         for entity in context.persistentStoreCoordinator!.managedObjectModel.entities {
             for object in try context.fetch(NSFetchRequest<NSManagedObject>(entityName: entity.name!)) {
                 let address = object.objectID.uriRepresentation()

@@ -89,13 +89,15 @@ import Testing
             options: [NSPersistentHistoryTrackingKey: true])
         let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
         context.persistentStoreCoordinator = coordinator
-        let rent = NSEntityDescription.insertNewObject(forEntityName: "StoredSubscription", into: context)
-        rent.setValuesForKeys([
-            "id": id, "saved": Date(), "name": "Rent", "amount": "850", "currency": "EUR", "intervalCount": 1,
-            "intervalUnit": "month", "nextRenewal": "2027-01-31", "renewalDayOfMonth": 31, "category": "home",
-            "state": "active",
-        ])
-        try context.save()
+        try context.performAndWait {
+            let rent = NSEntityDescription.insertNewObject(forEntityName: "StoredSubscription", into: context)
+            rent.setValuesForKeys([
+                "id": id, "saved": Date(), "name": "Rent", "amount": "850", "currency": "EUR", "intervalCount": 1,
+                "intervalUnit": "month", "nextRenewal": "2027-01-31", "renewalDayOfMonth": 31, "category": "home",
+                "state": "active",
+            ])
+            try context.save()
+        }
         try coordinator.remove(file)
     }
 }
