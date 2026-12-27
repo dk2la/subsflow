@@ -40,12 +40,7 @@ extension Workspace {
     }
 
     fileprivate func openEmail() {
-        guard let focusedEmail else { return }
-        #if os(macOS)
-        NSWorkspace.shared.open(focusedEmail)
-        #else
-        UIApplication.shared.open(focusedEmail)
-        #endif
+        if let focusedEmail { openInBrowser(focusedEmail) }
     }
 
     /// The first Scan needs a time range, so that is the next question.

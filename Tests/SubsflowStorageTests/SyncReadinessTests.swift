@@ -37,7 +37,7 @@ import Testing
                 "StoredSubscription": sync.union([
                     "id", "name", "amount", "currency", "intervalCount", "intervalUnit", "nextRenewal",
                     "renewalDayOfMonth", "category", "state", "remindersAreOff", "trialReminderDays",
-                    "renewalReminderDays", "sourceMailbox", "sourceFinding",
+                    "renewalReminderDays", "cancellationLink", "sourceMailbox", "sourceFinding",
                 ]),
                 "StoredUsageBasedService": sync.union(["id", "name", "category", "sourceMailbox", "sourceFinding"]),
                 "StoredCharge": sync.union(["id", "itemID", "day", "amount", "currency", "status"]),

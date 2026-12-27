@@ -4,6 +4,8 @@ import SwiftUI
 extension AppAction {
     static let generalActions: [AppAction] = [
         undo,
+        AppAction(title: "Export all items as CSV…", group: .export, icon: .externalLink) { $0.export = .items },
+        AppAction(title: "Export Charge history as CSV…", group: .export, icon: .externalLink) { $0.export = .charges },
         AppAction(
             title: "Command menu", group: .help, icon: .search, hotkeys: [.key("k", .command)], isInMenus: false
         ) { $0.openCommandMenu() },

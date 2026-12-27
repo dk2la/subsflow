@@ -19,6 +19,8 @@ final class Workspace {
     /// Whether what the keyboard is on is previewed.
     private(set) var isPeeking = false
     private(set) var dialog: PresentedDialog?
+    /// Set to ask where to save this export.
+    var export: Export?
     /// Changes each time the search field should take the keyboard.
     private(set) var searchRequest = 0
     /// The entry of the review list the keyboard is on, by its `reviewID`.
@@ -227,10 +229,22 @@ final class Workspace {
         self.focusedEntry = rows.isEmpty ? nil : rows[min(index, rows.count - 1)]
     }
 
-    // MARK: Dialogs
+    // MARK: Dialogs and other apps
+
+    func openInBrowser(_ url: URL) {
+        #if os(macOS)
+        NSWorkspace.shared.open(url)
+        #else
+        UIApplication.shared.open(url)
+        #endif
+    }
 
     /// Shows a dialog over the window, in place of any other.
     func present(_ placement: DialogPlacement = .center, @ViewBuilder _ content: @escaping () -> some View) {
+        #if os(macOS)
+        // The menu bar still works while the system asks where to save an export.
+        if NSApp.mainWindow?.attachedSheet != nil { return }
+        #endif
         dialog = PresentedDialog(placement: placement) { AnyView(content()) }
     }
 

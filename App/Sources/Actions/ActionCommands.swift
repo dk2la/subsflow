@@ -7,6 +7,7 @@ struct ActionCommands: Commands {
 
     var body: some Commands {
         CommandGroup(before: .newItem) { ActionItems(group: .add, workspace: workspace) }
+        CommandGroup(replacing: .importExport) { ActionItems(group: .export, workspace: workspace) }
         CommandMenu("Subscription") { ActionItems(group: .subscription, workspace: workspace) }
         CommandMenu("Receipts") { ActionItems(group: .receipts, workspace: workspace) }
         CommandMenu("Go") { ActionItems(group: .goTo, workspace: workspace) }

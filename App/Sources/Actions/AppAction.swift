@@ -6,7 +6,7 @@ import SwiftUI
 struct AppAction: Identifiable {
     /// Where it is listed in the command menu, the hotkey list and the menu bar.
     enum Group: CaseIterable {
-        case add, subscription, receipts, goTo, view, edit, help
+        case add, subscription, receipts, goTo, view, export, edit, help
 
         var title: String {
             switch self {
@@ -15,6 +15,7 @@ struct AppAction: Identifiable {
             case .receipts: "Receipts"
             case .goTo: "Go to"
             case .view: "View"
+            case .export: "Export"
             case .edit: "Edit"
             case .help: "Help"
             }

@@ -16,7 +16,7 @@ struct HotkeyList: View {
                 // Side by side, so that all of them usually fit without scrolling.
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 16) { groups([.add, .subscription, .receipts, .goTo]) }
-                    VStack(alignment: .leading, spacing: 16) { groups([.view, .edit, .help]) }
+                    VStack(alignment: .leading, spacing: 16) { groups([.view, .export, .edit, .help]) }
                 }
             }
         }

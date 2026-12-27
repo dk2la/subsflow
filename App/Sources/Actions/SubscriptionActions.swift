@@ -34,6 +34,12 @@ extension AppAction {
             isAvailable: { !$0.targets.isEmpty }
         ) { $0.chooseState() },
         AppAction(
+            title: "Open cancellation page", group: .subscription, icon: .externalLink,
+            isAvailable: { $0.targetCancellationPage != nil }
+        ) { workspace in
+            if let page = workspace.targetCancellationPage { workspace.openInBrowser(page) }
+        },
+        AppAction(
             title: "Select", group: .subscription, icon: .select, hotkeys: [.key("x")],
             isAvailable: \.isOnSubscription
         ) { $0.toggleSelected() },
@@ -45,6 +51,10 @@ extension AppAction {
 }
 
 extension Workspace {
+    fileprivate var targetCancellationPage: URL? {
+        targets.count == 1 ? targets.first?.details.cancellationPage?.url : nil
+    }
+
     func addSubscription() {
         let draft = SubscriptionDraft(category: query.category ?? .entertainment, today: library.today)
         present { [self] in

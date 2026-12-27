@@ -6,6 +6,7 @@ struct SubscriptionListView: View {
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
     @Environment(Workspace.self) private var workspace
+    @State private var exportProblem: String?
 
     private var query: SubscriptionQuery { workspace.query }
 
@@ -24,7 +25,13 @@ struct SubscriptionListView: View {
                     .accessibilityLabel("Settings")
                 ThemeMenu(entries: addEntries) { Icon(.plus) }
                     .buttonStyle(.theme(.ghostMuted, size: .iconSmall))
-                    .accessibilityLabel("Add")
+                    .accessibilityLabel("Add or export")
+            }
+            if let exportProblem {
+                ProblemText(text: exportProblem)
+                    .padding(.horizontal, Metrics.sidebarInset + Metrics.rowInset)
+                    .padding(.bottom, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             ScrollViewReader { scroll in
                 ScrollView {
@@ -57,6 +64,7 @@ struct SubscriptionListView: View {
         }
         .background { Rectangle().fill(ThemeColor.sidebar).ignoresSafeArea() }
         .onChange(of: workspace.rows) { workspace.forgetHiddenRows() }
+        .csvExporter($workspace.export, problem: $exportProblem)
     }
 
     private let searchField = "search"
@@ -65,6 +73,10 @@ struct SubscriptionListView: View {
         [
             .item("Add Subscription", shortcut: "C") { workspace.addSubscription() },
             .item("Add Usage-based Service") { workspace.addUsageBasedService() },
+            .separator,
+            .label("Export as CSV"),
+            .item("All items…") { workspace.export = .items },
+            .item("Charge history…") { workspace.export = .charges },
         ]
     }
 

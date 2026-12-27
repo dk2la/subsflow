@@ -7,6 +7,7 @@ struct SubscriptionDetailView: View {
     let back: (() -> Void)?
     @Environment(Library.self) private var library
     @Environment(Workspace.self) private var workspace
+    @Environment(\.openURL) private var openURL
 
     private var details: SubscriptionDetails { subscription.details }
 
@@ -73,12 +74,19 @@ struct SubscriptionDetailView: View {
                 ValueRow(label: label, value: details.renewal.next.text)
             }
             ValueRow(label: "Category", value: details.category.name)
+            if let page = details.cancellationPage {
+                CancellationLinkRow(page: page) { openURL(page.url) }
+            }
             if let source = subscription.source { ValueRow(label: "Mailbox", value: source.mailbox) }
         }
     }
 
     private var menuEntries: [MenuEntry] {
-        [.item("Edit", icon: .pencil, shortcut: "E") { workspace.edit(subscription) }, .separator, .label("Change state")]
+        [.item("Edit", icon: .pencil, shortcut: "E") { workspace.edit(subscription) }]
+            + (details.cancellationPage.map { page in
+                [.item("Open cancellation page", icon: .externalLink) { openURL(page.url) }]
+            } ?? [])
+            + [.separator, .label("Change state")]
             + subscription.state.changes.map { state in
                 .item(state.changeTitle) { workspace.changeState(of: [subscription], to: state) }
             }

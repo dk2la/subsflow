@@ -34,6 +34,7 @@ their suffixes change with each release. One CSS pixel is one point.
   gets: Trial `info`, Active `success`, Cancelled `warning`, Ended `mutedForeground`. A confirmed Charge is
   `success`, an expected one is muted and has a Confirm button. The totals above the search field are our own
   too, and use the sidebar's existing text styles. They cover everything, whichever Category is chosen.
+  Exporting is in the menu that adds things, because the list has no other general menu.
 - **Day field.** T3 Code has no date field. On the Mac the box is ours and the picker inside is AppKit's; on the
   iPhone it is the system's compact picker.
 - **Keyboard and selection.** Own choices: the ring around the row the keyboard is on (`primary` at 70%), the check
@@ -141,6 +142,20 @@ Debug builds never schedule real notifications: they use `DebugReminderCentre`, 
 - To try Mailboxes and the review list without an account or Apple Intelligence, also set `SUBSFLOW_FAKE_GMAIL=1`.
   Any address works with any app password except `wrong`, and one that starts with `broken` connects but can't be
   Scanned. This is left out of release builds.
+
+## Widgets
+
+The widget is the target `SubsflowWidget`, in `Widget`. It is a separate process and never opens the store, because a
+second process there could disturb syncing. Instead `Library` hands every change to `WidgetUpdater`, which saves a
+`RenewalForecast` as a small file in the App Group. The store stays where it is.
+
+- The core decides what the widget lists. `RenewalForecast.days` works out the coming days, so a passed renewal moves
+  on without the app.
+- The widget compiles the files it needs from `Sources`, listed in `project.yml`. Add a file there when it needs more.
+- The small widget shows one Subscription, because the system gives it only one link. The others show as many as fit.
+- Own choices: T3 Code has no widgets. They use the `card` colour and the list's text styles, and the end of a Trial is
+  in the Trial's status colour.
+- A store set with `SUBSFLOW_STORE` never reaches the widget. A build without an App Group shows "Not set up".
 
 ## Build
 
