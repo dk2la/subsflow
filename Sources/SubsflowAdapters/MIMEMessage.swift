@@ -3,6 +3,10 @@ import Foundation
 
 /// An email's source, reduced to its headers and readable text. It copes with malformed and cut-off emails.
 struct MIMEMessage {
+    /// How much of an email's source to read: enough for the text of any Receipt. Attachments, which come
+    /// after it, are cut off. Every Mailbox uses it, so that both connections give the same text.
+    static let maximumBytes = 1_000_000
+
     private static let maximumDepth = 10
 
     private var headers: [String: String] = [:]
