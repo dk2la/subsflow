@@ -64,6 +64,18 @@ final class OwnerData {
             library = Result { Library(core: try core(at: url), reminders: reminders, widget: WidgetUpdater()) }
             return
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["SUBSFLOW_CREATE_SCHEMA"] != nil {
+            do {
+                try await Task.detached { try sync.createSchema() }.value
+                print("The CloudKit schema is complete.")
+                exit(0)
+            } catch {
+                print("The CloudKit schema couldn't be created: \(error)")
+                exit(1)
+            }
+        }
+        #endif
         await open(url, syncingWith: sync)
     }
 

@@ -2,6 +2,7 @@ import CloudKit
 import CoreData
 import Network
 import SubsflowCore
+import SwiftData
 
 /// The owner's private iCloud, which `SwiftDataStorage` syncs through.
 ///
@@ -25,6 +26,32 @@ public struct ICloudSync: Sendable {
         default: .unavailable
         }
     }
+
+    #if DEBUG
+    /// Creates every kind of record, with every property, in CloudKit's development environment. From there it can be
+    /// deployed to production, which TestFlight and App Store builds use. It saves made-up records and deletes them.
+    public func createSchema() throws {
+        guard let model = NSManagedObjectModel.makeManagedObjectModel(for: SwiftDataStorage.models) else {
+            throw CocoaError(.coreData)
+        }
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let store = NSPersistentStoreDescription(url: folder.appending(path: "Schema.store"))
+        store.cloudKitContainerOptions = NSPersistentCloudKitContainerOptions(containerIdentifier: containerID)
+        store.shouldAddStoreAsynchronously = false
+        let container = NSPersistentCloudKitContainer(name: "Schema", managedObjectModel: model)
+        container.persistentStoreDescriptions = [store]
+        var problem: (any Error)?
+        container.loadPersistentStores { problem = $1 }
+        if let problem { throw problem }
+        try container.initializeCloudKitSchema()
+        for store in container.persistentStoreCoordinator.persistentStores {
+            try container.persistentStoreCoordinator.remove(store)
+        }
+    }
+    #endif
 
     /// What happens to syncing, starting now. Ask for it before opening the store, or the first steps are missed.
     public func health() -> AsyncStream<SyncHealth> {
