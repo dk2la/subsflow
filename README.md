@@ -32,8 +32,8 @@ and, on the Mac, connecting Mailboxes. `swift test` in the root folder runs the 
 
 ## Release to TestFlight
 
-Every pull request runs the tests and builds both apps. Tagging `master` with `vX.Y.Z` signs the iPhone app and uploads
-it to TestFlight. Apple keeps the signing certificate, so the repository stores none. The workflow needs:
+Every pull request runs the tests and builds both apps. Pushing a tag `vX.Y.Z` on `master` signs the iPhone app and
+uploads it to TestFlight. A manual run of the TestFlight workflow signs and checks it without uploading. It needs:
 
 | Name | Kind | What it is |
 |---|---|---|
@@ -41,10 +41,14 @@ it to TestFlight. Apple keeps the signing certificate, so the repository stores 
 | `SUBSFLOW_BUNDLE_ID` | variable | The app's bundle id |
 | `APP_STORE_CONNECT_KEY_ID` | variable | Id of the App Store Connect API key |
 | `APP_STORE_CONNECT_ISSUER_ID` | variable | Issuer id shown above the list of keys |
-| `APP_STORE_CONNECT_PRIVATE_KEY` | secret | Contents of the key's `.p8` file |
+| `APP_STORE_CONNECT_KEY_P8` | secret | The key's `.p8` file. A team key with the Developer role is enough |
+| `IOS_DISTRIBUTION_P12_BASE64` | secret | Apple Distribution certificate with its private key |
+| `IOS_DISTRIBUTION_P12_PASSWORD` | secret | Password of that `.p12` file |
+| `IOS_APP_PROFILE_BASE64` | secret | App Store profile `Subsflow App Store`, for the app |
+| `IOS_WIDGET_PROFILE_BASE64` | secret | App Store profile `Subsflow Widget App Store`, for the widget |
 
-Create a team key with the Admin role, which signing at export needs, in App Store Connect under **Users and Access >
-Integrations**. The app must already exist in App Store Connect. These builds have no iCloud sync or widget data yet.
+The certificate and the profiles last a year, until 28 December 2027. Then make new ones and replace the secrets.
+These builds have no iCloud sync or widget data yet.
 
 ## Detection tool
 

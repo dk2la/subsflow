@@ -1,6 +1,6 @@
 name: TestFlight
 
-# Uploads the iPhone app when a release is tagged on master.
+# A version tag on master uploads the iPhone app. A manual run signs and checks it without uploading.
 on:
   push:
     tags: ["v*"]
@@ -13,7 +13,7 @@ concurrency:
   group: testflight
 
 jobs:
-  upload:
+  iphone:
     runs-on: xcode-27
     timeout-minutes: 45
     env:
@@ -24,31 +24,88 @@ jobs:
       ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check that the tag is on master
+        if: github.ref_type == 'tag'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master
       - run: brew install xcodegen
       - run: xcodegen generate
         working-directory: App
-      # Signed at export, with a certificate that Apple keeps, so no certificate or profile is stored here.
+
+      # Signed at export. Syncing needs entitlements, which an unsigned archive leaves out.
       - name: Archive
         run: |
           version=()
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version=("MARKETING_VERSION=${GITHUB_REF_NAME#v}"); fi
-          xcodebuild archive -project App/Subsflow.xcodeproj -scheme Subsflow -configuration Release \
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version=("MARKETING_VERSION=${GITHUB_REF_NAME#v}"); fi
+          xcodebuild archive -quiet -project App/Subsflow.xcodeproj -scheme Subsflow -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Subsflow.xcarchive" \
             CODE_SIGNING_ALLOWED=NO SUBSFLOW_BUNDLE_ID="$BUNDLE_ID" \
             CURRENT_PROJECT_VERSION="$(date -u +%Y%m%d%H%M)" "${version[@]}"
-      - name: Sign and upload
+
+      - name: Install the certificate, the profiles and the key
         env:
-          PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          P12: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          APP_PROFILE: ${{ secrets.IOS_APP_PROFILE_BASE64 }}
+          WIDGET_PROFILE: ${{ secrets.IOS_WIDGET_PROFILE_BASE64 }}
+          KEY: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
         run: |
-          key="$RUNNER_TEMP/AuthKey.p8"
-          trap 'rm -f "$key"' EXIT
-          (umask 077; printf '%s\n' "$PRIVATE_KEY" > "$key")
-          options="$RUNNER_TEMP/ExportOptions.plist"
-          plutil -create xml1 "$options"
-          plutil -insert method -string app-store-connect "$options"
-          plutil -insert destination -string upload "$options"
-          plutil -insert signingStyle -string automatic "$options"
-          plutil -insert teamID -string "$TEAM_ID" "$options"
+          umask 077
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+          security import "$RUNNER_TEMP/distribution.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/distribution.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          # shellcheck disable=SC2046 # one argument per keychain
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles" "$RUNNER_TEMP/keys"
+          printf '%s' "$APP_PROFILE" | base64 --decode > "$profiles/subsflow-app.mobileprovision"
+          printf '%s' "$WIDGET_PROFILE" | base64 --decode > "$profiles/subsflow-widget.mobileprovision"
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+
+      - name: Sign
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>provisioningProfiles</key><dict>
+              <key>$BUNDLE_ID</key><string>Subsflow App Store</string>
+              <key>$BUNDLE_ID.widget</key><string>Subsflow Widget App Store</string>
+            </dict>
+          </dict></plist>
+          PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Subsflow.xcarchive" \
-            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$options" -allowProvisioningUpdates \
-            -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: Check with App Store Connect
+        if: github.ref_type != 'tag'
+        run: >
+          API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/keys" xcrun altool --validate-app
+          -f "$RUNNER_TEMP/export/Subsflow.ipa" --api-key "$KEY_ID" --api-issuer "$ISSUER_ID"
+
+      - name: Upload
+        if: github.ref_type == 'tag'
+        run: >
+          API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/keys" xcrun altool --upload-app
+          -f "$RUNNER_TEMP/export/Subsflow.ipa" --api-key "$KEY_ID" --api-issuer "$ISSUER_ID"
+
+      - name: Remove the certificate, the profiles and the key
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+          rm -rf "${RUNNER_TEMP:?}/keys" "${RUNNER_TEMP:?}/distribution.p12"
+          rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/subsflow-*.mobileprovision
