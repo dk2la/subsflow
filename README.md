@@ -48,7 +48,9 @@ uploads it to TestFlight. A manual run of the TestFlight workflow signs and chec
 | `IOS_WIDGET_PROFILE_BASE64` | secret | App Store profile `Subsflow Widget App Store`, for the widget |
 
 The certificate and the profiles last a year, until 28 December 2027. Then make new ones and replace the secrets.
-These builds have no iCloud sync or widget data yet.
+A change to what
+the app ids may do, such as a new capability, also makes the profiles invalid. Before a release that adds a kind of
+record or a property, [deploy the CloudKit schema](docs/ICLOUD.md#deploy-the-schema).
 
 ## Detection tool
 
