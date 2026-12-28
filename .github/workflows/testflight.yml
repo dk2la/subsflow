@@ -23,7 +23,7 @@ jobs:
       KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
       ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check that the tag is on master
