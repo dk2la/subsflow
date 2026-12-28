@@ -1,0 +1,54 @@
+name: TestFlight
+
+# Uploads the iPhone app when a release is tagged on master.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+
+jobs:
+  upload:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      TEAM_ID: ${{ vars.SUBSFLOW_TEAM_ID }}
+      BUNDLE_ID: ${{ vars.SUBSFLOW_BUNDLE_ID }}
+      KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+      ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: App
+      # Signed at export, with a certificate that Apple keeps, so no certificate or profile is stored here.
+      - name: Archive
+        run: |
+          version=()
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version=("MARKETING_VERSION=${GITHUB_REF_NAME#v}"); fi
+          xcodebuild archive -project App/Subsflow.xcodeproj -scheme Subsflow -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Subsflow.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO SUBSFLOW_BUNDLE_ID="$BUNDLE_ID" \
+            CURRENT_PROJECT_VERSION="$(date -u +%Y%m%d%H%M)" "${version[@]}"
+      - name: Sign and upload
+        env:
+          PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$PRIVATE_KEY" > "$key")
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Subsflow.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$options" -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"

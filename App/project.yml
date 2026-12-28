@@ -41,7 +41,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(SUBSFLOW_BUNDLE_ID)
         TARGETED_DEVICE_FAMILY: "1"
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Subsflow
+        # Only the system's own encryption, for HTTPS, TLS and the Keychain.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.finance
         # Lets an export be saved where the owner chooses.
         ENABLE_USER_SELECTED_FILES: readwrite
         ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES

@@ -30,6 +30,22 @@ open Subsflow.xcodeproj
 Without any setup the app works on one device. [docs/ICLOUD.md](docs/ICLOUD.md) says how to set up iCloud sync, widgets
 and, on the Mac, connecting Mailboxes. `swift test` in the root folder runs the tests of everything but the screens.
 
+## Release to TestFlight
+
+Every pull request runs the tests and builds both apps. Tagging `master` with `vX.Y.Z` signs the iPhone app and uploads
+it to TestFlight. Apple keeps the signing certificate, so the repository stores none. The workflow needs:
+
+| Name | Kind | What it is |
+|---|---|---|
+| `SUBSFLOW_TEAM_ID` | variable | Apple developer team id |
+| `SUBSFLOW_BUNDLE_ID` | variable | The app's bundle id |
+| `APP_STORE_CONNECT_KEY_ID` | variable | Id of the App Store Connect API key |
+| `APP_STORE_CONNECT_ISSUER_ID` | variable | Issuer id shown above the list of keys |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | secret | Contents of the key's `.p8` file |
+
+Create a team key with the Admin role, which signing at export needs, in App Store Connect under **Users and Access >
+Integrations**. The app must already exist in App Store Connect. These builds have no iCloud sync or widget data yet.
+
 ## Detection tool
 
 A Mac command line tool that Scans one Gmail Mailbox and prints the Subscriptions and Usage-based Services its
