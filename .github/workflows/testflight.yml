@@ -33,16 +33,6 @@ jobs:
       - run: xcodegen generate
         working-directory: App
 
-      # Signed at export. Syncing needs entitlements, which an unsigned archive leaves out.
-      - name: Archive
-        run: |
-          version=()
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version=("MARKETING_VERSION=${GITHUB_REF_NAME#v}"); fi
-          xcodebuild archive -quiet -project App/Subsflow.xcodeproj -scheme Subsflow -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Subsflow.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO SUBSFLOW_BUNDLE_ID="$BUNDLE_ID" \
-            CURRENT_PROJECT_VERSION="$(date -u +%Y%m%d%H%M)" "${version[@]}"
-
       - name: Install the certificate, the profiles and the key
         env:
           P12: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
@@ -70,7 +60,18 @@ jobs:
           printf '%s' "$WIDGET_PROFILE" | base64 --decode > "$profiles/subsflow-widget.mobileprovision"
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
 
-      - name: Sign
+      - name: Archive
+        run: |
+          version=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version=("MARKETING_VERSION=${GITHUB_REF_NAME#v}"); fi
+          xcodebuild archive -quiet -project App/Subsflow.xcodeproj -scheme Subsflow -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Subsflow.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            SUBSFLOW_APP_PROFILE="Subsflow App Store" SUBSFLOW_WIDGET_PROFILE="Subsflow Widget App Store" \
+            SUBSFLOW_BUNDLE_ID="$BUNDLE_ID" SUBSFLOW_SYNC=YES \
+            CURRENT_PROJECT_VERSION="$(date -u +%Y%m%d%H%M)" "${version[@]}"
+
+      - name: Export
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -82,6 +83,7 @@ jobs:
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>iCloudContainerEnvironment</key><string>Production</string>
             <key>provisioningProfiles</key><dict>
               <key>$BUNDLE_ID</key><string>Subsflow App Store</string>
               <key>$BUNDLE_ID.widget</key><string>Subsflow Widget App Store</string>
@@ -90,6 +92,24 @@ jobs:
           PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Subsflow.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+      # Without these the app would still work, but on one device and with empty widgets.
+      - name: Check that syncing and the widgets are set up
+        run: |
+          unzip -q "$RUNNER_TEMP/export/Subsflow.ipa" -d "$RUNNER_TEMP/ipa"
+          app="$RUNNER_TEMP/ipa/Payload/Subsflow.app"
+          expect() { # <bundle> <entitlement> <value>
+            codesign -d --entitlements - --xml "$1" 2> /dev/null > "$RUNNER_TEMP/entitlements.plist"
+            plutil -extract "${2//./\\.}" xml1 -o - "$RUNNER_TEMP/entitlements.plist" | grep -qF "<string>$3</string>" ||
+              { echo "::error::$(basename "$1") lacks $3 in $2"; exit 1; }
+          }
+          expect "$app" com.apple.developer.icloud-container-identifiers "iCloud.$BUNDLE_ID"
+          expect "$app" com.apple.developer.icloud-container-environment Production
+          expect "$app" aps-environment production
+          expect "$app" com.apple.security.application-groups "group.$BUNDLE_ID"
+          expect "$app/PlugIns/SubsflowWidget.appex" com.apple.security.application-groups "group.$BUNDLE_ID"
+          [ "$(plutil -extract SubsflowICloudContainer raw "$app/Info.plist")" = "iCloud.$BUNDLE_ID" ]
+          [ "$(plutil -extract SubsflowAppGroup raw "$app/PlugIns/SubsflowWidget.appex/Info.plist")" = "group.$BUNDLE_ID" ]
 
       - name: Check with App Store Connect
         if: github.ref_type != 'tag'

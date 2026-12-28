@@ -29,11 +29,22 @@ Needs a paid Apple Developer Program membership, and the Account Holder or Admin
 7. Run the app on the iPhone and on the Mac. Both must use the same Apple Account with iCloud turned on, and the iPhone
    needs Developer Mode.
 
-CI will need the same values as GitHub Actions variables once it signs builds: `SUBSFLOW_TEAM_ID`, `SUBSFLOW_BUNDLE_ID`
-and, if they differ, `SUBSFLOW_ICLOUD_CONTAINER` and `SUBSFLOW_APP_GROUP`.
+The TestFlight workflow takes the same values from GitHub Actions variables. [README.md](../README.md) lists them.
 
-Builds run from Xcode use CloudKit's development environment. Before the first TestFlight build, save at least one of
-every kind of record, then use **Deploy Schema Changes** in the [CloudKit Console](https://icloud.developer.apple.com).
+## Deploy the schema
+
+Builds run from Xcode use CloudKit's development environment. TestFlight and App Store builds use production, which only
+knows what was deployed to it. Before a release that adds a kind of record or a property:
+
+1. Build the Mac app with the setup above, and start it once like this. It creates every kind of record in the
+   development environment and then quits.
+
+   ```sh
+   SUBSFLOW_CREATE_SCHEMA=1 <path to Subsflow.app>/Contents/MacOS/Subsflow
+   ```
+
+2. In the [CloudKit Console](https://icloud.developer.apple.com), use **Deploy Schema Changes** and check the list.
+
 After that, properties can be added but never renamed or removed.
 
 ## Check two devices by hand
