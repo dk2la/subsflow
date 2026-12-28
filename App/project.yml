@@ -1,0 +1,86 @@
+name: Subsflow
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "27.0"
+    macOS: "27.0"
+packages:
+  Subsflow:
+    path: ..
+# Values that differ between builds, such as the bundle id.
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    # The same in the app and its widget.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_APP_SANDBOX: YES
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  Subsflow:
+    type: application
+    platform: auto
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - Sources
+      - Resources
+    dependencies:
+      - package: Subsflow
+        product: SubsflowCore
+      - package: Subsflow
+        product: SubsflowAdapters
+      - package: Subsflow
+        product: SubsflowStorage
+      - target: SubsflowWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SUBSFLOW_BUNDLE_ID)
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Subsflow
+        # Only the system's own encryption, for HTTPS, TLS and the Keychain.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.finance
+        # Lets an export be saved where the owner chooses.
+        ENABLE_USER_SELECTED_FILES: readwrite
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        INFOPLIST_FILE: Info.plist
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+  SubsflowWidget:
+    type: app-extension
+    platform: auto
+    supportedDestinations: [iOS, macOS]
+    # The widget draws with the app's own design code, and takes only what it needs.
+    sources:
+      - Widget
+      - Resources
+      - path: Sources
+        includes:
+          - Design/Icon.swift
+          - Design/ThemeColor.swift
+          - Design/Typography.swift
+          - Library/CoreTypes.swift
+          - Library/Formatting.swift
+          - Library/SharedForecast.swift
+          - Screens/ItemAppearance.swift
+    dependencies:
+      - package: Subsflow
+        product: SubsflowCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SUBSFLOW_BUNDLE_ID).widget
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: $(SUBSFLOW_WIDGET_ENTITLEMENTS_$(SUBSFLOW_SYNC))
+        INFOPLIST_FILE: Widget-Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Subsflow
+schemes:
+  Subsflow:
+    build:
+      targets:
+        Subsflow: all

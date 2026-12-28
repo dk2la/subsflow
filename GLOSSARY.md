@@ -55,3 +55,7 @@ _Avoid_: Import, sync
 **Finding**:
 Something a Scan believes is newly paid for, waiting for the owner to confirm, edit or dismiss it. It is not tracked until confirmed.
 _Avoid_: Suggestion, candidate, detected subscription
+
+**Notice**:
+Something unusual that a later Receipt showed about a Subscription: a price change, a Charge after it was Cancelled, or a new Trial after it Ended. It stays until the owner has seen it.
+_Avoid_: Alert, notification, warning
